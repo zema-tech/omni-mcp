@@ -1,36 +1,46 @@
-# Source of truth
+# Source of truth — e2b-sandbox
 
-This toolkit is integrated from:
+Full TypeScript sources come from the zip at the repo root:
 
-**https://github.com/zema-tech/e2b-sandbox-mcp**
+- `e2b-sandbox-mcp-main.zip` (uploaded from https://github.com/zema-tech/e2b-sandbox-mcp)
 
-### Original layout (reference)
+## Extract into this folder
 
-```
-src/
-  index.ts              # stdio MCP entry
-  server.ts             # HTTP/Express entry
-  app.ts                # main Express + tool wiring
-  sandbox-manager.ts
-  computer-use-tools.ts
-  code-tools.ts
-  kaggle-tools.ts
-  llm-tools.ts
-  natural-language-tools.ts
-  streaming/
-  types/
-```
-
-To sync the latest code into this folder:
+From the **omni-mcp root**:
 
 ```bash
-# from omni-mcp root
-git clone --depth 1 https://github.com/zema-tech/e2b-sandbox-mcp.git /tmp/e2b-sandbox-mcp
-rsync -av --exclude node_modules --exclude dist --exclude .git /tmp/e2b-sandbox-mcp/ servers/e2b-sandbox/
+bash scripts/extract-toolkits.sh
 ```
 
-Or treat the original repo as submodule:
+This unpacks the zip into `servers/e2b-sandbox/` (src/, package.json, examples/, …) while keeping OmniMCP meta files (`README.md`, `SOURCE.md`).
+
+## Layout after extract
+
+```text
+servers/e2b-sandbox/
+├── src/
+│   ├── app.ts                 # Express + MCP tool wiring
+│   ├── server.ts              # HTTP entry
+│   ├── index.ts               # stdio MCP entry
+│   ├── sandbox-manager.ts
+│   ├── computer-use-tools.ts
+│   ├── code-tools.ts
+│   ├── kaggle-tools.ts
+│   ├── llm-tools.ts
+│   ├── natural-language-tools.ts
+│   ├── streaming/
+│   └── types/
+├── package.json               # name: @omnimcp/server-e2b-sandbox
+├── tsconfig.json
+├── examples/
+└── README.md
+```
+
+## Build
 
 ```bash
-git submodule add https://github.com/zema-tech/e2b-sandbox-mcp.git servers/e2b-sandbox
+cd servers/e2b-sandbox
+npm install
+npm run build
+E2B_API_KEY=e2b_xxx npm start
 ```

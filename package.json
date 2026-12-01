@@ -1,10 +1,11 @@
 {
   "name": "omni-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Open-source Composio alternative — unified MCP layer + custom MCP servers for apps that lack them",
   "scripts": {
-    "build": "echo 'Build pipeline coming soon'",
+    "extract-toolkits": "bash scripts/extract-toolkits.sh",
+    "build": "echo 'Build pipeline coming soon — run extract-toolkits then build each server'",
     "dev": "echo 'Dev mode coming soon'",
     "test": "echo 'No tests yet'"
   },
@@ -16,7 +17,9 @@
     "tools",
     "llm",
     "openai",
-    "anthropic"
+    "anthropic",
+    "e2b",
+    "termux"
   ],
   "author": "zema-tech",
   "license": "MIT",
