@@ -35,3 +35,7 @@ coverage/
 # Misc
 *.tgz
 .cache/
+
+# Uploaded source archives (extracted into servers/)
+*-main.zip
+*.zip

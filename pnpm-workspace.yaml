@@ -1,4 +1,6 @@
 packages:
   - 'packages/*'
   - 'packages/providers/*'
-  - 'servers/*'
+  - 'servers/e2b-sandbox'
+  # termux is Go — not part of the pnpm workspace
+  # gmail/slack/notion are placeholders without package.json yet

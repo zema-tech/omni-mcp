@@ -5,8 +5,11 @@
   "description": "Open-source Composio alternative — unified MCP layer + custom MCP servers for apps that lack them",
   "scripts": {
     "extract-toolkits": "bash scripts/extract-toolkits.sh",
-    "build": "echo 'Build pipeline coming soon — run extract-toolkits then build each server'",
-    "dev": "echo 'Dev mode coming soon'",
+    "build": "pnpm -r --filter @omnimcp/core --filter @omnimcp/server-e2b-sandbox run build",
+    "build:core": "pnpm --filter @omnimcp/core run build",
+    "build:e2b": "pnpm --filter @omnimcp/server-e2b-sandbox run build",
+    "dev:core": "pnpm --filter @omnimcp/core run dev",
+    "dev:e2b": "pnpm --filter @omnimcp/server-e2b-sandbox run dev",
     "test": "echo 'No tests yet'"
   },
   "keywords": [

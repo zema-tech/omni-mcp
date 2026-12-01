@@ -1,6 +1,6 @@
 {
   "name": "@omnimcp/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OmniMCP core — sessions, gateway, tool router and MCP aggregation",
   "type": "module",
   "main": "./dist/index.js",
@@ -23,7 +23,9 @@
     "mcp",
     "omnimcp",
     "composio",
-    "ai-agents"
+    "ai-agents",
+    "e2b",
+    "termux"
   ],
   "license": "MIT",
   "engines": {
