@@ -1,7 +1,7 @@
 {
   "name": "@omnimcp/server-e2b-sandbox",
   "version": "1.5.0",
-  "description": "E2B sandboxes (desktop + code interpreter) via Model Context Protocol — OmniMCP toolkit",
+  "description": "E2B sandboxes (desktop + code interpreter) via Model Context Protocol - supports weight-space programming and computer use",
   "main": "dist/server.js",
   "type": "module",
   "scripts": {

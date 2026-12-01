@@ -14,6 +14,6 @@
     "resolveJsonModule": true,
     "noEmitOnError": false
   },
-  "include": ["src/**/*.ts"],
-  "exclude": ["node_modules", "dist", "examples"]
+  "include": ["src/app.ts", "src/server.ts", "src/sandbox-manager.ts", "src/computer-use-tools.ts"],
+  "exclude": ["node_modules", "dist", "src/index.ts", "src/natural-language-tools.ts", "src/streaming", "src/types", "examples"]
 }
