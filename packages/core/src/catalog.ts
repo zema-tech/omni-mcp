@@ -1,9 +1,10 @@
 /**
  * Built-in catalog of OmniMCP apps and how to launch their MCP servers.
- * Mirrors registry/apps.json for runtime resolution without requiring fs at runtime.
  */
 
 import type { MCPServerConfig } from "./index.js";
+import type { AccountRequirement } from "./accounts.js";
+import type { ApprovalPolicy } from "./approvals.js";
 
 export type AppStatus = "integrated" | "planned" | "available";
 
@@ -14,23 +15,24 @@ export interface AppDefinition {
   status: AppStatus;
   description: string;
   language?: string;
-  /** Relative path under monorepo (for docs / local dev) */
   omniMcpServer?: string;
-  /** How to attach this app as an MCP server */
   server?: MCPServerConfig;
-  /** High-level tools exposed by this toolkit (for progressive loading) */
   tools?: ToolDescriptor[];
+  /** Credentials this app needs (Executor-style account slots) */
+  accountRequirements?: AccountRequirement[];
+  /** Default approval policy for tools without an explicit one */
+  defaultApproval?: ApprovalPolicy;
 }
 
 export interface ToolDescriptor {
   name: string;
   description: string;
-  /** Owning app id */
   appId: string;
   inputSchema?: Record<string, unknown>;
+  /** Override app defaultApproval for this tool */
+  approval?: ApprovalPolicy;
 }
 
-/** Catalog used by OmniMCP.create({ apps: [...] }) */
 export const APP_CATALOG: Record<string, AppDefinition> = {
   "e2b-sandbox": {
     id: "e2b-sandbox",
@@ -41,55 +43,71 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     omniMcpServer: "servers/e2b-sandbox",
     description:
       "Secure cloud desktop + code interpreter sandboxes (computer-use, VNC, Kaggle tools)",
+    defaultApproval: "risky",
+    accountRequirements: [
+      {
+        name: "e2b",
+        provider: "e2b",
+        authMethod: "api_key",
+        envKeys: ["E2B_API_KEY"],
+        description: "E2B API key from https://e2b.dev",
+      },
+    ],
     server: {
       name: "e2b-sandbox",
       command: "node",
       args: ["servers/e2b-sandbox/dist/server.js"],
       transport: "stdio",
-      env: {
-        // E2B_API_KEY must be provided by the host process / session
-      },
+      env: {},
     },
     tools: [
       {
         name: "create_sandbox",
         appId: "e2b-sandbox",
         description: "Create a new E2B desktop sandbox instance",
+        approval: "never",
       },
       {
         name: "execute_computer_action",
         appId: "e2b-sandbox",
         description: "Click, type, scroll, drag, or screenshot on a sandbox",
+        approval: "risky",
       },
       {
         name: "get_stream_url",
         appId: "e2b-sandbox",
         description: "Get the VNC stream URL for a sandbox",
+        approval: "never",
       },
       {
         name: "get_screenshot",
         appId: "e2b-sandbox",
         description: "Take a screenshot of the sandbox desktop",
+        approval: "never",
       },
       {
         name: "cleanup_sandbox",
         appId: "e2b-sandbox",
         description: "Destroy a sandbox instance",
+        approval: "always",
       },
       {
         name: "list_sandboxes",
         appId: "e2b-sandbox",
         description: "List active sandbox instances",
+        approval: "never",
       },
       {
         name: "create_code_sandbox",
         appId: "e2b-sandbox",
         description: "Create an E2B code interpreter sandbox",
+        approval: "never",
       },
       {
         name: "run_code",
         appId: "e2b-sandbox",
         description: "Run Python/JS/bash in a code sandbox",
+        approval: "risky",
       },
     ],
   },
@@ -103,8 +121,7 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     omniMcpServer: "servers/termux",
     description:
       "Android/Termux device bridge: device info, UI automation, files, shell, location, SMS, media, tunnels",
-    // Prefer remote HTTP/SSE when the device is on LAN or tunneled;
-    // stdio only works when the agent runs on the same Termux host.
+    defaultApproval: "risky",
     server: {
       name: "termux",
       command: "termux-mcp",
@@ -116,46 +133,55 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
         name: "get_location",
         appId: "termux",
         description: "Device location via termux-location",
+        approval: "always",
       },
       {
         name: "battery_status",
         appId: "termux",
         description: "Battery and charging state",
+        approval: "never",
       },
       {
         name: "screenshot",
         appId: "termux",
         description: "Capture device screen",
+        approval: "risky",
       },
       {
         name: "ui_dump",
         appId: "termux",
         description: "Dump accessibility hierarchy",
+        approval: "risky",
       },
       {
         name: "tap",
         appId: "termux",
         description: "Tap at coordinates",
+        approval: "always",
       },
       {
         name: "click_by_text",
         appId: "termux",
         description: "Find UI node by text and tap",
+        approval: "always",
       },
       {
         name: "shell",
         appId: "termux",
         description: "Run a shell command (allowlist controlled)",
+        approval: "always",
       },
       {
         name: "list_files",
         appId: "termux",
         description: "List files under a sandbox root",
+        approval: "risky",
       },
       {
         name: "read_file",
         appId: "termux",
         description: "Read a file from the device sandbox",
+        approval: "risky",
       },
     ],
   },
@@ -166,6 +192,7 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     category: "system",
     status: "available",
     description: "Read and write local files",
+    defaultApproval: "risky",
     server: {
       name: "filesystem",
       command: "npx",
@@ -180,6 +207,16 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     category: "development",
     status: "available",
     description: "Repositories, issues, pull requests and more",
+    defaultApproval: "risky",
+    accountRequirements: [
+      {
+        name: "github",
+        provider: "github",
+        authMethod: "api_key",
+        envKeys: ["GITHUB_TOKEN", "GH_TOKEN"],
+        description: "GitHub personal access token",
+      },
+    ],
   },
 };
 
@@ -206,4 +243,11 @@ export function resolveApps(appIds: string[]): {
   }
 
   return { apps, servers, tools, unknown };
+}
+
+export function policyForTool(
+  tool: ToolDescriptor | undefined,
+  app: AppDefinition | undefined,
+): ApprovalPolicy {
+  return tool?.approval ?? app?.defaultApproval ?? "risky";
 }
