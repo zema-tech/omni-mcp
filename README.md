@@ -35,6 +35,23 @@ Composio is excellent. OmniMCP takes the same idea and makes it:
 
 ---
 
+## Integrated toolkits (live)
+
+| App ID | Name | Language | Upstream |
+|--------|------|----------|----------|
+| `e2b-sandbox` | E2B Sandbox | TypeScript | [e2b-sandbox-mcp](https://github.com/zema-tech/e2b-sandbox-mcp) |
+| `termux` | Termux (Android) | Go | [termux-mcp](https://github.com/zema-tech/termux-mcp) |
+
+These are the first real servers folded into the monorepo under `servers/`.
+
+```ts
+const session = await omni.create("user_123", {
+  apps: ["e2b-sandbox", "termux"],
+});
+```
+
+---
+
 ## Quickstart (vision)
 
 ```bash
@@ -55,7 +72,7 @@ const omni = new OmniMCP({
 
 // One session per user (like Composio)
 const session = await omni.create("user_123", {
-  apps: ["gmail", "slack", "notion", "stripe"],
+  apps: ["e2b-sandbox", "termux", "gmail", "slack"],
 });
 
 const tools = await session.tools(); // smart loading, no context bloat
@@ -84,7 +101,7 @@ Each user gets an isolated session. Sessions manage:
 
 ### 2. Apps & Toolkits
 - **Official MCPs** — we connect to them
-- **Custom OmniMCP servers** — we build them for apps that lack an MCP (Gmail, Slack, Notion, Stripe, Linear…)
+- **Custom OmniMCP servers** — we build them for apps that lack an MCP (E2B, Termux, Gmail, Slack, Notion…)
 - **Community MCPs** — discoverable via registry
 
 ### 3. Meta Tools
@@ -104,9 +121,9 @@ Adapters that turn OmniMCP tools into the native format of your agent framework:
 
 ### 5. CLI (planned)
 ```bash
-omnimcp search "send email"
-omnimcp link gmail
-omnimcp execute gmail_send_email --to=...
+omnimcp search "create sandbox"
+omnimcp link e2b-sandbox
+omnimcp execute create_sandbox --resolution 1920,1080
 omnimcp run script.ts
 ```
 
@@ -124,12 +141,12 @@ omni-mcp/
 │   │   ├── vercel/
 │   │   └── langchain/
 │   └── cli/                  # omnimcp CLI
-├── servers/                  # Custom MCP servers we build
+├── servers/                  # Custom MCP servers / toolkits
+│   ├── e2b-sandbox/          # ✅ integrated (from e2b-sandbox-mcp)
+│   ├── termux/               # ✅ integrated (from termux-mcp)
 │   ├── gmail/
 │   ├── slack/
 │   ├── notion/
-│   ├── stripe/
-│   ├── linear/
 │   └── ...
 ├── registry/                 # Catalog of apps & known MCPs
 ├── python/                   # Python SDK (planned)
@@ -144,9 +161,10 @@ omni-mcp/
 
 ### Phase 1 — Foundation
 - [x] Vision & monorepo structure
-- [ ] `@omnimcp/core` with sessions
-- [ ] First custom MCP servers (Gmail, Slack, Notion)
-- [ ] Basic tool routing + discovery
+- [x] First real toolkits: **e2b-sandbox** + **termux**
+- [ ] `@omnimcp/core` with real session + tool routing
+- [ ] Wire toolkits into the gateway (stdio / HTTP)
+- [ ] Basic tool discovery from `registry/apps.json`
 
 ### Phase 2 — Real power
 - [ ] Meta-tools (search / auth / execute)
@@ -165,7 +183,7 @@ omni-mcp/
 - [ ] Community-contributed servers
 - [ ] Auto-generate MCP from OpenAPI
 - [ ] Triggers & webhooks
-- [ ] Sandboxed execution
+- [ ] Sandboxed execution (E2B-first)
 
 ---
 
@@ -176,6 +194,7 @@ We especially need help with:
 1. **Building new MCP servers** for popular apps
 2. **Core gateway & session logic**
 3. **Provider adapters**
+4. **Collage / refactor** of integrated toolkits into a clean monorepo DX
 
 See the `servers/` folder and open an issue if you want to claim an app.
 
