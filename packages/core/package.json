@@ -1,7 +1,7 @@
 {
   "name": "@omnimcp/core",
   "version": "0.2.0",
-  "description": "OmniMCP core — sessions, gateway, tool router and MCP aggregation",
+  "description": "OmniMCP core — sessions, MCP transport, tool router",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -19,6 +19,13 @@
     "dist",
     "src"
   ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  },
   "keywords": [
     "mcp",
     "omnimcp",

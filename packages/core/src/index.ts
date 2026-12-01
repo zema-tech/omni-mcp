@@ -1,26 +1,42 @@
 /**
  * @omnimcp/core
  *
- * Open-source alternative to Composio.
- * Sessions + unified MCP gateway + custom MCP servers.
+ * Open-source alternative to Composio — MCP-native.
+ * Sessions + gateway + toolkit catalog + real MCP transport.
+ *
+ * DX inspired by Composio (create session → tools → execute)
+ * and Executor (meta-tools skills/execute, credentials never in agent context).
  */
 
 import { APP_CATALOG, resolveApps, type ToolDescriptor } from "./catalog.js";
+import {
+  connectServers,
+  listLiveTools,
+  callLiveTool,
+  type ConnectedServer,
+  type LiveTool,
+} from "./transport.js";
 
 export type { AppDefinition, ToolDescriptor } from "./catalog.js";
 export { APP_CATALOG, resolveApps } from "./catalog.js";
+export type { ConnectedServer, LiveTool } from "./transport.js";
 
 export interface SessionOptions {
-  /** App IDs from the OmniMCP catalog (e.g. "e2b-sandbox", "termux", "gmail") */
+  /** App IDs from the OmniMCP catalog (e.g. "e2b-sandbox", "termux") */
   apps?: string[];
   /** Extra external MCP servers (stdio or remote URL) */
   servers?: MCPServerConfig[];
-  /** Expose a hosted MCP endpoint for this session */
+  /** Expose a hosted MCP endpoint for this session (placeholder URL) */
   mcp?: boolean;
-  /** Restrict which tools are available (by name) */
+  /** Restrict tools by name */
   allowedTools?: string[];
-  /** Env vars forwarded to local stdio MCP servers (e.g. E2B_API_KEY) */
+  /** Env forwarded to local stdio MCP servers (E2B_API_KEY, etc.) */
   env?: Record<string, string>;
+  /**
+   * If true (default), spawn/connect MCP servers on create and use live tools/list.
+   * If false, only return catalog descriptors (no subprocesses).
+   */
+  connect?: boolean;
 }
 
 export interface MCPServerConfig {
@@ -33,40 +49,45 @@ export interface MCPServerConfig {
 }
 
 export interface OmniMCPOptions {
-  /** API key / base URL for self-hosted control plane (future) */
   apiKey?: string;
   baseUrl?: string;
-  /** Provider adapter (OpenAI Agents, Anthropic, etc.) */
   provider?: any;
-  /** Default env for all sessions (E2B_API_KEY, etc.) */
+  /** Default env for all sessions */
   env?: Record<string, string>;
 }
 
 export interface Session {
   sessionId: string;
   userId: string;
-  /** Resolved app ids for this session */
   apps: string[];
-  /** MCP server configs attached to this session */
   servers: MCPServerConfig[];
-  /** Get tool descriptors (progressive loading; not raw MCP list yet) */
+  /** Connection errors (server name → message) when connect: true */
+  connectionErrors: { name: string; error: string }[];
+  /** Catalog + live tools (progressive) */
   tools(): Promise<ToolDescriptor[]>;
-  /** Execute a tool by name (routes to the owning MCP server) */
-  execute(toolName: string, args: Record<string, unknown>): Promise<any>;
-  /** MCP endpoint (when mcp: true) */
+  /** Live tools from connected MCP servers only */
+  liveTools(): Promise<LiveTool[]>;
+  /** Execute a tool by name via MCP transport */
+  execute(toolName: string, args?: Record<string, unknown>): Promise<unknown>;
+  /** Meta: search tools by keyword (Executor-style skills discovery) */
+  searchTools(query: string): Promise<ToolDescriptor[]>;
+  /** Tear down connected MCP clients/processes */
+  close(): Promise<void>;
   mcp?: { url: string };
 }
 
 /**
- * Main entry point — mirrors Composio's DX
- *
  * @example
  * ```ts
  * const omni = new OmniMCP({ env: { E2B_API_KEY: process.env.E2B_API_KEY! } });
  * const session = await omni.create("user_123", {
- *   apps: ["e2b-sandbox", "termux"],
+ *   apps: ["e2b-sandbox"],
+ *   // termux remote:
+ *   // servers: [{ name: "termux", url: "https://xxxx.trycloudflare.com/mcp" }],
  * });
  * const tools = await session.tools();
+ * await session.execute("create_sandbox", { resolution: [1280, 720] });
+ * await session.close();
  * ```
  */
 export class OmniMCP {
@@ -76,17 +97,14 @@ export class OmniMCP {
     this.options = options;
   }
 
-  /** List known app ids from the built-in catalog */
   listApps(): string[] {
     return Object.keys(APP_CATALOG);
   }
 
-  /**
-   * Create a new session for a user (same idea as composio.create)
-   */
   async create(userId: string, options: SessionOptions = {}): Promise<Session> {
     const sessionId = `sess_${userId}_${Date.now()}`;
     const appIds = options.apps ?? [];
+    const shouldConnect = options.connect !== false;
 
     const resolved = resolveApps(appIds);
     if (resolved.unknown.length) {
@@ -95,9 +113,8 @@ export class OmniMCP {
       );
     }
 
-    // Merge catalog servers + explicit servers; inject env
     const sessionEnv = { ...this.options.env, ...options.env };
-    const servers: MCPServerConfig[] = [
+    const serverConfigs: MCPServerConfig[] = [
       ...resolved.servers.map((s) => ({
         ...s,
         env: { ...s.env, ...sessionEnv },
@@ -108,50 +125,116 @@ export class OmniMCP {
       })),
     ];
 
-    let toolList = resolved.tools;
+    let catalogTools = resolved.tools;
     if (options.allowedTools?.length) {
       const allow = new Set(options.allowedTools);
-      toolList = toolList.filter((t) => allow.has(t.name));
+      catalogTools = catalogTools.filter((t) => allow.has(t.name));
     }
 
-    console.log(`[OmniMCP] Creating session ${sessionId} for user ${userId}`);
+    let connected: ConnectedServer[] = [];
+    let connectionErrors: { name: string; error: string }[] = [];
+    let cachedLive: LiveTool[] | null = null;
+
+    if (shouldConnect && serverConfigs.length > 0) {
+      const result = await connectServers(serverConfigs);
+      connected = result.connected;
+      connectionErrors = result.errors;
+    }
+
+    console.log(`[OmniMCP] Session ${sessionId} user=${userId}`);
     if (resolved.apps.length) {
+      console.log(`  Apps: ${resolved.apps.map((a) => a.id).join(", ")}`);
+    }
+    if (connected.length) {
+      console.log(`  Connected: ${connected.map((c) => c.name).join(", ")}`);
+    }
+    if (connectionErrors.length) {
       console.log(
-        `  Apps: ${resolved.apps.map((a) => a.id).join(", ")} (${toolList.length} tools)`,
+        `  Connection errors: ${connectionErrors.map((e) => e.name).join(", ")}`,
       );
     }
-    if (servers.length) {
-      console.log(
-        `  Servers: ${servers.map((s) => s.name + (s.url ? `@${s.url}` : "")).join(", ")}`,
-      );
-    }
+
+    const refreshLive = async () => {
+      if (!connected.length) return [] as LiveTool[];
+      cachedLive = await listLiveTools(connected);
+      if (options.allowedTools?.length) {
+        const allow = new Set(options.allowedTools);
+        cachedLive = cachedLive.filter((t) => allow.has(t.name));
+      }
+      return cachedLive;
+    };
 
     const session: Session = {
       sessionId,
       userId,
       apps: resolved.apps.map((a) => a.id),
-      servers,
+      servers: serverConfigs,
+      connectionErrors,
+
       async tools() {
-        return toolList;
+        // Prefer live MCP tools/list when connected; fall back to catalog
+        if (connected.length) {
+          const live = cachedLive ?? (await refreshLive());
+          if (live.length) {
+            return live.map((t) => ({
+              name: t.name,
+              description: t.description ?? "",
+              appId: t.serverName,
+              inputSchema: t.inputSchema,
+            }));
+          }
+        }
+        return catalogTools;
       },
-      async execute(toolName: string, args: Record<string, unknown>) {
-        const tool = toolList.find((t) => t.name === toolName);
-        if (!tool) {
+
+      async liveTools() {
+        return cachedLive ?? (await refreshLive());
+      },
+
+      async searchTools(query: string) {
+        const all = await session.tools();
+        const q = query.toLowerCase();
+        return all.filter(
+          (t) =>
+            t.name.toLowerCase().includes(q) ||
+            t.description.toLowerCase().includes(q) ||
+            t.appId.toLowerCase().includes(q),
+        );
+      },
+
+      async execute(toolName: string, args: Record<string, unknown> = {}) {
+        // Meta-tools (always local)
+        if (toolName === "search_tools") {
+          const q = String(args.query ?? args.q ?? "");
+          return session.searchTools(q);
+        }
+        if (toolName === "list_apps") {
+          return resolved.apps.map((a) => ({
+            id: a.id,
+            name: a.name,
+            status: a.status,
+          }));
+        }
+
+        if (!connected.length) {
+          const tool = catalogTools.find((t) => t.name === toolName);
           throw new Error(
-            `Unknown tool "${toolName}" in session ${sessionId}. Available: ${
-              toolList.map((t) => t.name).join(", ") || "(none)"
-            }`,
+            `No MCP servers connected. Tool "${toolName}" is registered on "${tool?.appId ?? "?"}" ` +
+              `but transport is offline. Check E2B_API_KEY / termux URL, or set connect: true.`,
           );
         }
-        // Transport layer (stdio/SSE call into real MCP servers) lands in Phase 2.
-        // For now we surface a clear error with routing info.
-        const server = servers.find((s) => s.name === tool.appId);
-        throw new Error(
-          `Tool "${toolName}" is registered on app "${tool.appId}" ` +
-            `(server: ${server?.command ?? server?.url ?? "n/a"}). ` +
-            `MCP transport execution is not wired yet — start the server standalone ` +
-            `or wait for gateway Phase 2.`,
-        );
+
+        const hint =
+          catalogTools.find((t) => t.name === toolName)?.appId ??
+          (cachedLive ?? []).find((t) => t.name === toolName)?.serverName;
+
+        return callLiveTool(connected, toolName, args, hint);
+      },
+
+      async close() {
+        await Promise.allSettled(connected.map((c) => c.close()));
+        connected = [];
+        cachedLive = null;
       },
     };
 
@@ -164,12 +247,9 @@ export class OmniMCP {
     return session;
   }
 
-  /**
-   * Re-use an existing session (placeholder — needs session store)
-   */
   async use(sessionId: string): Promise<Session> {
-    console.log(`[OmniMCP] Reusing session ${sessionId}`);
-    return this.create("unknown", {});
+    console.log(`[OmniMCP] Reusing session ${sessionId} (store not implemented)`);
+    return this.create("unknown", { connect: false });
   }
 }
 
