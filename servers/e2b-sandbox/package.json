@@ -1,0 +1,34 @@
+{
+  "name": "@omnimcp/server-e2b-sandbox",
+  "version": "1.5.0",
+  "description": "E2B sandboxes (desktop + code interpreter) via Model Context Protocol — OmniMCP toolkit",
+  "main": "dist/server.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --pretty false",
+    "start": "node dist/server.js",
+    "dev": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "@e2b/code-interpreter": "^1.5.0",
+    "@e2b/desktop": "^1.8.1",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "dotenv": "^17.2.0",
+    "express": "^5.2.0",
+    "sharp": "^0.33.3",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2",
+    "tsx": "^4.20.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "omnimcp": {
+    "appId": "e2b-sandbox",
+    "upstream": "https://github.com/zema-tech/e2b-sandbox-mcp"
+  }
+}

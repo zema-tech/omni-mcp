@@ -1,8 +1,32 @@
 {
   "$schema": "./schema.json",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Catalog of apps available through OmniMCP",
   "apps": [
+    {
+      "id": "e2b-sandbox",
+      "name": "E2B Sandbox",
+      "category": "system",
+      "hasOfficialMcp": false,
+      "omniMcpServer": "servers/e2b-sandbox",
+      "status": "integrated",
+      "priority": "high",
+      "language": "typescript",
+      "upstream": "https://github.com/zema-tech/e2b-sandbox-mcp",
+      "description": "Secure cloud desktop + code interpreter sandboxes (computer-use, VNC, Kaggle tools)"
+    },
+    {
+      "id": "termux",
+      "name": "Termux (Android)",
+      "category": "system",
+      "hasOfficialMcp": false,
+      "omniMcpServer": "servers/termux",
+      "status": "integrated",
+      "priority": "high",
+      "language": "go",
+      "upstream": "https://github.com/zema-tech/termux-mcp",
+      "description": "Android/Termux device bridge: device info, UI automation, files, shell, location, SMS, media, tunnels"
+    },
     {
       "id": "slack",
       "name": "Slack",
