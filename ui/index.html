@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OmniMCP · Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">◈</div>
+        <div>
+          <strong>OmniMCP</strong>
+          <span class="muted">console</span>
+        </div>
+      </div>
+      <nav id="nav">
+        <button data-view="home" class="nav-btn active"><span class="ico">✦</span> Home</button>
+        <button data-view="apps" class="nav-btn"><span class="ico">▦</span> Apps</button>
+        <button data-view="tools" class="nav-btn"><span class="ico">⌘</span> Tools</button>
+        <button data-view="accounts" class="nav-btn"><span class="ico">🔐</span> Accounts</button>
+        <button data-view="connectors" class="nav-btn"><span class="ico">⇄</span> Connectors</button>
+        <button data-view="session" class="nav-btn"><span class="ico">◎</span> Session</button>
+        <button data-view="gateway" class="nav-btn"><span class="ico">☁</span> Gateway</button>
+        <button data-view="approvals" class="nav-btn"><span class="ico">✓</span> Approvals</button>
+        <button data-view="execute" class="nav-btn"><span class="ico">▶</span> Execute</button>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="pill" id="status-pill">● checking</div>
+        <div class="tiny muted" id="session-chip">—</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="view-title">Home</h1>
+          <p class="muted" id="view-sub">Panoramica del tuo hub MCP</p>
+        </div>
+        <div class="top-actions">
+          <input id="api-key" type="password" placeholder="API key (opzionale)" class="input ghost" />
+          <button class="btn soft" id="btn-refresh">↻ Refresh</button>
+        </div>
+      </header>
+
+      <!-- HOME -->
+      <section class="view active" id="view-home">
+        <div class="hero card glass">
+          <div class="hero-text">
+            <h2>Un gateway. Ogni tool.</h2>
+            <p>Gestisci integrazioni, account e sessioni con un’interfaccia pensata per essere chiara e piacevole.</p>
+          </div>
+          <div class="hero-art">
+            <div class="ring"></div>
+            <div class="ring r2"></div>
+            <div class="core">MCP</div>
+          </div>
+        </div>
+        <div class="grid stats">
+          <div class="card glass stat"><span class="label">Health</span><strong id="stat-health">—</strong></div>
+          <div class="card glass stat"><span class="label">Servers</span><strong id="stat-servers">—</strong></div>
+          <div class="card glass stat"><span class="label">Tools</span><strong id="stat-tools">—</strong></div>
+          <div class="card glass stat"><span class="label">Auth</span><strong id="stat-auth">—</strong></div>
+        </div>
+        <div class="grid cards-3">
+          <button class="card glass jump" data-jump="apps"><span>▦</span><h3>Esplora apps</h3><p>Catalogo integrazioni</p></button>
+          <button class="card glass jump" data-jump="execute"><span>▶</span><h3>Esegui tool</h3><p>Chiama MCP in un click</p></button>
+          <button class="card glass jump" data-jump="gateway"><span>☁</span><h3>Gateway</h3><p>Endpoint e stato</p></button>
+        </div>
+      </section>
+
+      <!-- APPS -->
+      <section class="view" id="view-apps">
+        <div class="toolbar">
+          <input class="input" id="apps-q" placeholder="Cerca app, categoria, tool…" />
+        </div>
+        <div class="grid apps" id="apps-grid"></div>
+      </section>
+
+      <!-- TOOLS -->
+      <section class="view" id="view-tools">
+        <div class="toolbar">
+          <input class="input" id="tools-q" placeholder="Filtra tool…" />
+        </div>
+        <div class="table-wrap card glass">
+          <table>
+            <thead><tr><th>Tool</th><th>Server</th><th>Descrizione</th></tr></thead>
+            <tbody id="tools-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ACCOUNTS -->
+      <section class="view" id="view-accounts">
+        <div class="card glass form-card">
+          <h3>Collega credenziali</h3>
+          <p class="muted">I secret restano server-side. Qui vedi solo i nomi delle chiavi.</p>
+          <div class="form-row">
+            <input class="input" id="acc-user" placeholder="userId" value="local" />
+            <input class="input" id="acc-provider" placeholder="provider (github, e2b…)" />
+          </div>
+          <div class="form-row">
+            <input class="input" id="acc-secret" placeholder="KEY=value" />
+            <button class="btn primary" id="btn-link">Link account</button>
+          </div>
+          <p class="tiny muted">Nota: il link completo usa la CLI/API persistente; questa UI dimostra il flusso.</p>
+        </div>
+        <div class="card glass">
+          <h3>Flusso consigliato</h3>
+          <ol class="pretty-list">
+            <li>Scegli un’app in <b>Apps</b></li>
+            <li><code>omnimcp link &lt;provider&gt; --user local --secret KEY=…</code></li>
+            <li>Riavvia <code>pnpm host -- --apps … --connect</code></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- CONNECTORS -->
+      <section class="view" id="view-connectors">
+        <div class="grid cards-2">
+          <div class="card glass form-card">
+            <h3>Local (stdio)</h3>
+            <input class="input" id="c-local-name" placeholder="name" />
+            <input class="input" id="c-local-cmd" placeholder="command (npx)" />
+            <input class="input" id="c-local-args" placeholder="args separati da virgola" />
+            <button class="btn soft" id="btn-local">Registra locale</button>
+          </div>
+          <div class="card glass form-card">
+            <h3>Remote (SSE)</h3>
+            <input class="input" id="c-remote-name" placeholder="name" />
+            <input class="input" id="c-remote-url" placeholder="https://…/sse" />
+            <button class="btn soft" id="btn-remote">Registra remoto</button>
+          </div>
+        </div>
+        <div class="card glass">
+          <h3>Connector salvati</h3>
+          <div id="connectors-list" class="chip-list muted">Usa la CLI per persistenza: <code>omnimcp connectors list</code></div>
+        </div>
+      </section>
+
+      <!-- SESSION -->
+      <section class="view" id="view-session">
+        <div class="card glass">
+          <h3>Sessione attiva (host)</h3>
+          <div class="kv" id="session-kv"></div>
+        </div>
+      </section>
+
+      <!-- GATEWAY -->
+      <section class="view" id="view-gateway">
+        <div class="grid cards-2">
+          <div class="card glass">
+            <h3>Endpoint</h3>
+            <div class="endpoint"><span>Health</span><code id="ep-health">/health</code></div>
+            <div class="endpoint"><span>Tools</span><code id="ep-tools">/tools</code></div>
+            <div class="endpoint"><span>Execute</span><code id="ep-exec">/execute</code></div>
+            <div class="endpoint"><span>MCP</span><code id="ep-mcp">/mcp</code></div>
+            <div class="endpoint"><span>UI</span><code>/</code></div>
+          </div>
+          <div class="card glass">
+            <h3>Stato live</h3>
+            <pre class="code" id="gateway-json">{}</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- APPROVALS -->
+      <section class="view" id="view-approvals">
+        <div class="card glass">
+          <h3>Policy</h3>
+          <p>I tool <span class="tag always">always</span> e quelli rischiosi richiedono conferma. La sessione non può indebolire le policy del catalogo.</p>
+          <div class="grid cards-3">
+            <div class="mini card"><b>never</b><span>auto</span></div>
+            <div class="mini card"><b>risky</b><span>heuristica</span></div>
+            <div class="mini card"><b>always</b><span>sempre</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- EXECUTE -->
+      <section class="view" id="view-execute">
+        <div class="card glass form-card">
+          <h3>Chiama un tool</h3>
+          <div class="form-row">
+            <input class="input" id="ex-tool" placeholder="tool name (anche server__tool)" list="tool-names" />
+            <datalist id="tool-names"></datalist>
+          </div>
+          <textarea class="input area" id="ex-args" rows="6" placeholder='{"query": "mcp"}'></textarea>
+          <button class="btn primary" id="btn-exec">Esegui</button>
+          <pre class="code" id="ex-out">// risultato qui</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/ui/app.js" type="module"></script>
+</body>
+</html>
