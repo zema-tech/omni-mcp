@@ -319,6 +319,7 @@ export class OmniMCP {
     const approvals = this.approvals;
     const sessions = this.sessions;
     const liveBySession = this.liveBySession;
+    const connector = this.connector;
 
     const refresh = async () => {
       if (!connected.length) return [] as LiveTool[];
@@ -430,9 +431,13 @@ export class OmniMCP {
           return session.pendingApprovals();
         }
         if (toolName === "list_connectors") {
-          return liveBySession && true
-            ? (globalThis as any)
-            : null;
+          return connector.list().map((c) => ({
+            id: c.id,
+            source: c.source,
+            url: c.config.url,
+            command: c.config.command,
+            lastError: c.lastError,
+          }));
         }
 
         const bare = toolName.includes("__")
