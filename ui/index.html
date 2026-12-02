@@ -1,207 +1,133 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="it">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OmniMCP · Console</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/ui/styles.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b14">
+  <meta name="description" content="Omni-MCP Control Center: gestisci integrazioni, server MCP, tool e gateway in un'unica console self-hosted.">
+  <title>Omni-MCP · Control Center</title>
+  <link rel="stylesheet" href="/ui/styles.css">
 </head>
 <body>
-  <div class="bg-orb orb-1"></div>
-  <div class="bg-orb orb-2"></div>
-  <div class="bg-orb orb-3"></div>
+  <div class="ambient ambient-a" aria-hidden="true"></div>
+  <div class="ambient ambient-b" aria-hidden="true"></div>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navigazione principale">
+      <a class="brand" href="#overview" aria-label="Omni-MCP Control Center">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 3.5 35.5 12.4v15.2L20 36.5 4.5 27.6V12.4L20 3.5Z"/><path d="m12 14.2 8-4.6 8 4.6v11.6l-8 4.6-8-4.6V14.2Z"/><path d="m12 14.2 8 4.7 8-4.7M20 18.9v11.5"/></svg></span>
+        <span class="brand-copy"><strong>OMNI<span>-</span>MCP</strong><small>CONTROL CENTER</small></span>
+      </a>
 
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="logo">◈</div>
-        <div>
-          <strong>OmniMCP</strong>
-          <span class="muted">console</span>
-        </div>
-      </div>
-      <nav id="nav">
-        <button data-view="home" class="nav-btn active"><span class="ico">✦</span> Home</button>
-        <button data-view="apps" class="nav-btn"><span class="ico">▦</span> Apps</button>
-        <button data-view="tools" class="nav-btn"><span class="ico">⌘</span> Tools</button>
-        <button data-view="accounts" class="nav-btn"><span class="ico">🔐</span> Accounts</button>
-        <button data-view="connectors" class="nav-btn"><span class="ico">⇄</span> Connectors</button>
-        <button data-view="session" class="nav-btn"><span class="ico">◎</span> Session</button>
-        <button data-view="gateway" class="nav-btn"><span class="ico">☁</span> Gateway</button>
-        <button data-view="approvals" class="nav-btn"><span class="ico">✓</span> Approvals</button>
-        <button data-view="execute" class="nav-btn"><span class="ico">▶</span> Execute</button>
+      <div class="nav-caption">WORKSPACE</div>
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">◈</span><span>Overview</span><span class="nav-indicator"></span></button>
+        <button class="nav-item" data-view="integrations"><span class="nav-icon">▦</span><span>Integration Hub</span></button>
+        <button class="nav-item" data-view="servers"><span class="nav-icon">⌘</span><span>MCP Servers</span></button>
+        <button class="nav-item" data-view="tools"><span class="nav-icon">⟡</span><span>Tool Explorer</span><span class="nav-count" id="nav-tool-count">—</span></button>
       </nav>
-      <div class="sidebar-foot">
-        <div class="pill" id="status-pill">● checking</div>
-        <div class="tiny muted" id="session-chip">—</div>
+
+      <div class="nav-caption nav-caption-spaced">RUNTIME</div>
+      <nav class="nav-list">
+        <button class="nav-item" data-view="gateway"><span class="nav-icon">⌁</span><span>Gateway</span></button>
+        <button class="nav-item" data-view="credentials"><span class="nav-icon">▣</span><span>Credentials</span></button>
+        <button class="nav-item" data-view="security"><span class="nav-icon">◉</span><span>Security &amp; Policies</span></button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="connection-card">
+          <div class="connection-top"><span class="status-dot" id="sidebar-dot"></span><span id="sidebar-status">Connecting…</span></div>
+          <div class="connection-meta" id="sidebar-url">127.0.0.1:3920</div>
+        </div>
+        <div class="sidebar-footer"><span>SELF-HOSTED</span><span class="version">v0.5.1</span></div>
       </div>
     </aside>
 
-    <main class="main">
+    <main class="main-area">
       <header class="topbar">
-        <div>
-          <h1 id="view-title">Home</h1>
-          <p class="muted" id="view-sub">Panoramica del tuo hub MCP</p>
-        </div>
-        <div class="top-actions">
-          <input id="api-key" type="password" placeholder="API key (opzionale)" class="input ghost" />
-          <button class="btn soft" id="btn-refresh">↻ Refresh</button>
+        <div class="mobile-brand"><span class="brand-mark mini-mark">◈</span><strong>OMNI-MCP</strong></div>
+        <div class="breadcrumbs"><span>Omni-MCP</span><span class="crumb-sep">/</span><strong id="breadcrumb-current">Overview</strong></div>
+        <div class="topbar-actions">
+          <label class="api-key-wrap" for="api-key"><span class="key-symbol">⌑</span><input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="Gateway API key"><button type="button" class="icon-button" id="toggle-key" aria-label="Mostra o nascondi API key">◉</button></label>
+          <button class="button button-quiet" id="refresh-button"><span class="refresh-glyph">↻</span><span>Refresh</span></button>
+          <a class="icon-button github-link" href="https://github.com/zema-tech/omni-mcp" target="_blank" rel="noreferrer" aria-label="Apri repository GitHub">↗</a>
         </div>
       </header>
 
-      <!-- HOME -->
-      <section class="view active" id="view-home">
-        <div class="hero card glass">
-          <div class="hero-text">
-            <h2>Un gateway. Ogni tool.</h2>
-            <p>Gestisci integrazioni, account e sessioni con un’interfaccia pensata per essere chiara e piacevole.</p>
-          </div>
-          <div class="hero-art">
-            <div class="ring"></div>
-            <div class="ring r2"></div>
-            <div class="core">MCP</div>
-          </div>
-        </div>
-        <div class="grid stats">
-          <div class="card glass stat"><span class="label">Health</span><strong id="stat-health">—</strong></div>
-          <div class="card glass stat"><span class="label">Servers</span><strong id="stat-servers">—</strong></div>
-          <div class="card glass stat"><span class="label">Tools</span><strong id="stat-tools">—</strong></div>
-          <div class="card glass stat"><span class="label">Auth</span><strong id="stat-auth">—</strong></div>
-        </div>
-        <div class="grid cards-3">
-          <button class="card glass jump" data-jump="apps"><span>▦</span><h3>Esplora apps</h3><p>Catalogo integrazioni</p></button>
-          <button class="card glass jump" data-jump="execute"><span>▶</span><h3>Esegui tool</h3><p>Chiama MCP in un click</p></button>
-          <button class="card glass jump" data-jump="gateway"><span>☁</span><h3>Gateway</h3><p>Endpoint e stato</p></button>
-        </div>
-      </section>
+      <div class="content-wrap">
+        <section class="view active" id="view-overview" aria-labelledby="page-title">
+          <div class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> YOUR MCP CONTROL PLANE</div><h1 id="page-title">Everything connected.<br><span>One control plane.</span></h1><p class="page-lead">Un unico spazio per orchestrare integrazioni, server MCP e tool. La tua infrastruttura, sotto il tuo controllo.</p></div><div class="heading-actions"><button class="button button-primary" data-jump="integrations">Explore integrations <span>↗</span></button><button class="button button-outline" data-jump="servers">Manage servers</button></div></div>
 
-      <!-- APPS -->
-      <section class="view" id="view-apps">
-        <div class="toolbar">
-          <input class="input" id="apps-q" placeholder="Cerca app, categoria, tool…" />
-        </div>
-        <div class="grid apps" id="apps-grid"></div>
-      </section>
+          <div class="hero-panel">
+            <div class="hero-copy"><div class="live-label"><span class="pulse-dot"></span> RUNTIME OVERVIEW</div><h2>Connect your AI<br>to <span>everything.</span></h2><p>Integration Hub, Universal Connector e MCP Gateway lavorano insieme per portare i tuoi strumenti in un unico punto.</p><div class="hero-tags"><span>INTEGRATION HUB</span><span>UNIVERSAL CONNECTOR</span><span>MCP GATEWAY</span></div></div>
+            <div class="network-art" aria-hidden="true"><div class="network-orbit orbit-one"></div><div class="network-orbit orbit-two"></div><div class="network-orbit orbit-three"></div><div class="network-line line-one"></div><div class="network-line line-two"></div><div class="network-line line-three"></div><div class="network-core"><span>OMNI</span><small>MCP</small></div><i class="node node-a">⌘</i><i class="node node-b">✳</i><i class="node node-c">◇</i><i class="node node-d">◎</i><i class="node node-e">⌁</i></div>
+          </div>
 
-      <!-- TOOLS -->
-      <section class="view" id="view-tools">
-        <div class="toolbar">
-          <input class="input" id="tools-q" placeholder="Filtra tool…" />
-        </div>
-        <div class="table-wrap card glass">
-          <table>
-            <thead><tr><th>Tool</th><th>Server</th><th>Descrizione</th></tr></thead>
-            <tbody id="tools-body"></tbody>
-          </table>
-        </div>
-      </section>
+          <div class="section-heading"><div><span class="section-kicker">LIVE TELEMETRY</span><h2>Runtime at a glance</h2></div><span class="updated-label" id="last-updated">Waiting for first sync</span></div>
+          <div class="metrics-grid">
+            <article class="metric-card"><div class="metric-top"><span>Gateway status</span><span class="metric-icon icon-violet">◈</span></div><div class="metric-value" id="metric-health">—</div><div class="metric-foot"><span class="metric-dot" id="metric-health-dot"></span><span id="metric-health-note">Waiting for gateway</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span>Connected servers</span><span class="metric-icon icon-cyan">⌘</span></div><div class="metric-value" id="metric-servers">—</div><div class="metric-foot"><span class="metric-foot-note" id="metric-server-note">Live connections</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span>Available tools</span><span class="metric-icon icon-blue">⟡</span></div><div class="metric-value" id="metric-tools">—</div><div class="metric-foot"><span class="metric-foot-note">Discovered from connected servers</span></div></article>
+            <article class="metric-card"><div class="metric-top"><span>Gateway auth</span><span class="metric-icon icon-green">▣</span></div><div class="metric-value metric-value-small" id="metric-auth">—</div><div class="metric-foot"><span class="metric-foot-note" id="metric-auth-note">Authentication state</span></div></article>
+          </div>
 
-      <!-- ACCOUNTS -->
-      <section class="view" id="view-accounts">
-        <div class="card glass form-card">
-          <h3>Collega credenziali</h3>
-          <p class="muted">I secret restano server-side. Qui vedi solo i nomi delle chiavi.</p>
-          <div class="form-row">
-            <input class="input" id="acc-user" placeholder="userId" value="local" />
-            <input class="input" id="acc-provider" placeholder="provider (github, e2b…)" />
+          <div class="overview-grid">
+            <article class="panel server-panel"><div class="panel-heading"><div><span class="section-kicker">CONNECTIONS</span><h3>Connected servers</h3></div><button class="text-action" data-jump="servers">View all <span>→</span></button></div><div id="overview-servers" class="server-list"><div class="empty-state compact"><span class="empty-symbol">⌘</span><p>Waiting for server data…</p></div></div></article>
+            <article class="panel quick-panel"><div class="panel-heading"><div><span class="section-kicker">SHORTCUTS</span><h3>Quick actions</h3></div></div><button class="quick-action" data-jump="integrations"><span class="quick-icon violet-bg">▦</span><span><strong>Browse integrations</strong><small>Explore the built-in catalog</small></span><b>↗</b></button><button class="quick-action" data-jump="tools"><span class="quick-icon cyan-bg">⟡</span><span><strong>Inspect live tools</strong><small>Search and execute available tools</small></span><b>↗</b></button><button class="quick-action" data-jump="gateway"><span class="quick-icon blue-bg">⌁</span><span><strong>Gateway endpoints</strong><small>Inspect HTTP and MCP access</small></span><b>↗</b></button></article>
           </div>
-          <div class="form-row">
-            <input class="input" id="acc-secret" placeholder="KEY=value" />
-            <button class="btn primary" id="btn-link">Link account</button>
-          </div>
-          <p class="tiny muted">Nota: il link completo usa la CLI/API persistente; questa UI dimostra il flusso.</p>
-        </div>
-        <div class="card glass">
-          <h3>Flusso consigliato</h3>
-          <ol class="pretty-list">
-            <li>Scegli un’app in <b>Apps</b></li>
-            <li><code>omnimcp link &lt;provider&gt; --user local --secret KEY=…</code></li>
-            <li>Riavvia <code>pnpm host -- --apps … --connect</code></li>
-          </ol>
-        </div>
-      </section>
+          <div class="notice-bar"><span class="notice-icon">i</span><p><strong>Built for your infrastructure.</strong> Omni-MCP runs on your machine or VPS. This console talks directly to your local gateway; no hosted control plane required.</p><span class="notice-label">OPEN SOURCE</span></div>
+        </section>
 
-      <!-- CONNECTORS -->
-      <section class="view" id="view-connectors">
-        <div class="grid cards-2">
-          <div class="card glass form-card">
-            <h3>Local (stdio)</h3>
-            <input class="input" id="c-local-name" placeholder="name" />
-            <input class="input" id="c-local-cmd" placeholder="command (npx)" />
-            <input class="input" id="c-local-args" placeholder="args separati da virgola" />
-            <button class="btn soft" id="btn-local">Registra locale</button>
-          </div>
-          <div class="card glass form-card">
-            <h3>Remote (SSE)</h3>
-            <input class="input" id="c-remote-name" placeholder="name" />
-            <input class="input" id="c-remote-url" placeholder="https://…/sse" />
-            <button class="btn soft" id="btn-remote">Registra remoto</button>
-          </div>
-        </div>
-        <div class="card glass">
-          <h3>Connector salvati</h3>
-          <div id="connectors-list" class="chip-list muted">Usa la CLI per persistenza: <code>omnimcp connectors list</code></div>
-        </div>
-      </section>
+        <section class="view" id="view-integrations" aria-labelledby="integrations-title">
+          <div class="subpage-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> INTEGRATION HUB</div><h1 id="integrations-title">One hub. Many services.</h1><p>Esplora il catalogo integrato e prepara le connessioni per i tuoi agenti.</p></div><div class="catalog-total"><strong id="catalog-count">9</strong><span>catalog entries</span></div></div>
+          <div class="filter-toolbar"><label class="search-field"><span>⌕</span><input id="integration-search" type="search" placeholder="Search integrations…" autocomplete="off"></label><div class="filter-pills" id="integration-filters"><button class="filter-pill active" data-category="all">All</button><button class="filter-pill" data-category="development">Development</button><button class="filter-pill" data-category="communication">Communication</button><button class="filter-pill" data-category="email">Email</button><button class="filter-pill" data-category="productivity">Productivity</button><button class="filter-pill" data-category="system">System</button><button class="filter-pill" data-category="storage">Storage</button></div></div>
+          <div class="integration-grid" id="integration-grid"></div>
+          <div class="info-strip"><span class="info-strip-icon">⌘</span><div><strong>Need another MCP server?</strong><p>Use Universal Connector to register any compatible local STDIO or remote MCP server, even if it is not in this catalog.</p></div><button class="button button-outline button-small" data-jump="servers">Open connectors</button></div>
+        </section>
 
-      <!-- SESSION -->
-      <section class="view" id="view-session">
-        <div class="card glass">
-          <h3>Sessione attiva (host)</h3>
-          <div class="kv" id="session-kv"></div>
-        </div>
-      </section>
+        <section class="view" id="view-servers" aria-labelledby="servers-title">
+          <div class="subpage-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> UNIVERSAL CONNECTOR</div><h1 id="servers-title">Your MCP network.</h1><p>Monitora i server collegati e prepara nuovi connector locali o remoti.</p></div><div class="live-chip"><span class="pulse-dot"></span><span id="server-live-label">Live status</span></div></div>
+          <div class="server-summary-grid"><div class="panel summary-tile"><span>Connected now</span><strong id="server-connected-count">—</strong><small>Reported by gateway health</small></div><div class="panel summary-tile"><span>Transport types</span><strong>STDIO <em>·</em> SSE</strong><small>Local and remote MCP</small></div><div class="panel summary-tile"><span>Registry</span><strong>Persistent</strong><small>Connector configuration store</small></div></div>
+          <div class="panel"><div class="panel-heading"><div><span class="section-kicker">ACTIVE RUNTIME</span><h3>Connected servers</h3></div><button class="text-action" id="servers-refresh">Refresh status ↻</button></div><div id="server-list" class="server-list"><div class="empty-state"><span class="empty-symbol">⌘</span><strong>No server data yet</strong><p>Connect a server and refresh the gateway status.</p></div></div></div>
+          <div class="connector-grid"><article class="panel connector-card"><div class="connector-title"><span class="connector-icon violet-bg">⌘</span><div><h3>Local connector</h3><span>STDIO transport</span></div></div><p>Registra un processo MCP avviato localmente, ad esempio tramite Node, Python o un binario.</p><label class="field-label" for="local-name">Connector name</label><input class="form-input" id="local-name" placeholder="my-local-server"><label class="field-label" for="local-command">Command</label><input class="form-input" id="local-command" placeholder="npx"><label class="field-label" for="local-args">Arguments <small>comma separated</small></label><input class="form-input" id="local-args" placeholder="-y, @scope/mcp-server"><button class="button button-outline full-width" id="make-local-command">Generate CLI command <span>↗</span></button><pre class="command-preview hidden" id="local-command-preview"></pre></article>
+          <article class="panel connector-card"><div class="connector-title"><span class="connector-icon cyan-bg">⌁</span><div><h3>Remote connector</h3><span>SSE / HTTP endpoint</span></div></div><p>Registra un server MCP remoto esposto tramite endpoint compatibile. Usa solo URL attendibili.</p><label class="field-label" for="remote-name">Connector name</label><input class="form-input" id="remote-name" placeholder="remote-server"><label class="field-label" for="remote-url">Server URL</label><input class="form-input" id="remote-url" type="url" placeholder="https://host.example/mcp/sse"><div class="field-spacer"></div><button class="button button-outline full-width" id="make-remote-command">Generate CLI command <span>↗</span></button><pre class="command-preview hidden" id="remote-command-preview"></pre></article></div>
+          <p class="implementation-note"><span>i</span> Il gateway espone al momento health, tools, execute e MCP JSON-RPC. La registrazione e la rimozione dei connector si eseguono tramite CLI/SDK; questa schermata genera i comandi senza fingere di inviarli.</p>
+        </section>
 
-      <!-- GATEWAY -->
-      <section class="view" id="view-gateway">
-        <div class="grid cards-2">
-          <div class="card glass">
-            <h3>Endpoint</h3>
-            <div class="endpoint"><span>Health</span><code id="ep-health">/health</code></div>
-            <div class="endpoint"><span>Tools</span><code id="ep-tools">/tools</code></div>
-            <div class="endpoint"><span>Execute</span><code id="ep-exec">/execute</code></div>
-            <div class="endpoint"><span>MCP</span><code id="ep-mcp">/mcp</code></div>
-            <div class="endpoint"><span>UI</span><code>/</code></div>
-          </div>
-          <div class="card glass">
-            <h3>Stato live</h3>
-            <pre class="code" id="gateway-json">{}</pre>
-          </div>
-        </div>
-      </section>
+        <section class="view" id="view-tools" aria-labelledby="tools-title">
+          <div class="subpage-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> TOOL ROUTER</div><h1 id="tools-title">Tool Explorer.</h1><p>Scopri i tool live, consulta gli input schema e invoca quelli disponibili sul gateway.</p></div><div class="tool-total"><strong id="tools-total">—</strong><span>live tools</span></div></div>
+          <div class="tool-layout"><div class="panel tool-browser"><div class="panel-heading"><div><span class="section-kicker">DISCOVERED TOOLS</span><h3>Available tools</h3></div></div><label class="search-field tool-search"><span>⌕</span><input id="tool-search" type="search" placeholder="Filter by name or server…"></label><div id="tool-list" class="tool-list"><div class="empty-state"><span class="empty-symbol">⟡</span><strong>Waiting for tools</strong><p>Refresh the gateway to discover connected tools.</p></div></div></div>
+          <div class="panel tool-detail"><div class="panel-heading"><div><span class="section-kicker">TOOL DETAILS</span><h3 id="selected-tool-name">Select a tool</h3></div><span class="tag-neutral" id="selected-tool-server">NO SELECTION</span></div><p class="tool-description" id="selected-tool-description">Choose a tool from the list to inspect its schema and prepare a call.</p><div class="schema-heading"><span>INPUT SCHEMA</span><button class="text-action" id="copy-schema" disabled>Copy JSON</button></div><pre class="schema-box" id="tool-schema">Select a tool to view its input schema.</pre><div class="execute-form"><div class="schema-heading"><span>EXECUTE TOOL</span><span class="subtle-label">POST /execute</span></div><label class="field-label" for="execute-args">Arguments · JSON</label><textarea class="form-input code-input" id="execute-args" rows="6" spellcheck="false">{}</textarea><button class="button button-primary full-width" id="execute-tool" disabled>Run tool <span>→</span></button><pre class="result-box hidden" id="execute-result" aria-live="polite"></pre></div></div></div>
+          <p class="implementation-note"><span>!</span> Le chiamate che richiedono approvazione seguono le policy del gateway. Se la coda di approvazione non è gestita da questa UI, il gateway restituirà il relativo errore o timeout.</p>
+        </section>
 
-      <!-- APPROVALS -->
-      <section class="view" id="view-approvals">
-        <div class="card glass">
-          <h3>Policy</h3>
-          <p>I tool <span class="tag always">always</span> e quelli rischiosi richiedono conferma. La sessione non può indebolire le policy del catalogo.</p>
-          <div class="grid cards-3">
-            <div class="mini card"><b>never</b><span>auto</span></div>
-            <div class="mini card"><b>risky</b><span>heuristica</span></div>
-            <div class="mini card"><b>always</b><span>sempre</span></div>
-          </div>
-        </div>
-      </section>
+        <section class="view" id="view-gateway" aria-labelledby="gateway-title">
+          <div class="subpage-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> MCP GATEWAY</div><h1 id="gateway-title">One endpoint. Every tool.</h1><p>Stato runtime, endpoint HTTP e accesso MCP standard.</p></div><div class="live-chip"><span class="pulse-dot"></span><span id="gateway-live-label">Checking gateway</span></div></div>
+          <div class="gateway-hero panel"><div><span class="section-kicker">GATEWAY BASE URL</span><div class="gateway-url" id="gateway-base-url">Waiting for gateway…</div><p>Usa il gateway come punto di accesso per i tuoi client MCP e per le API REST.</p></div><button class="button button-outline" data-copy-target="gateway-base-url">Copy URL</button></div>
+          <div class="endpoint-grid"><article class="endpoint-card"><div class="endpoint-method method-get">GET</div><div><strong>Health</strong><code>/health</code><small>Runtime status and server list</small></div><button class="icon-button copy-endpoint" data-copy="/health" aria-label="Copy health endpoint">⧉</button></article><article class="endpoint-card"><div class="endpoint-method method-get">GET</div><div><strong>Tools</strong><code>/tools</code><small>Discover live tools and routes</small></div><button class="icon-button copy-endpoint" data-copy="/tools" aria-label="Copy tools endpoint">⧉</button></article><article class="endpoint-card"><div class="endpoint-method method-post">POST</div><div><strong>Execute</strong><code>/execute</code><small>Invoke a discovered tool</small></div><button class="icon-button copy-endpoint" data-copy="/execute" aria-label="Copy execute endpoint">⧉</button></article><article class="endpoint-card endpoint-featured"><div class="endpoint-method method-post">POST</div><div><strong>MCP JSON-RPC</strong><code>/mcp</code><small>initialize · tools/list · tools/call</small></div><button class="icon-button copy-endpoint" data-copy="/mcp" aria-label="Copy MCP endpoint">⧉</button></article></div>
+          <div class="panel gateway-state-panel"><div class="panel-heading"><div><span class="section-kicker">LIVE RESPONSE</span><h3>Gateway health payload</h3></div><button class="text-action" id="copy-health">Copy JSON</button></div><pre class="health-json" id="health-json">Waiting for /health…</pre></div>
+        </section>
 
-      <!-- EXECUTE -->
-      <section class="view" id="view-execute">
-        <div class="card glass form-card">
-          <h3>Chiama un tool</h3>
-          <div class="form-row">
-            <input class="input" id="ex-tool" placeholder="tool name (anche server__tool)" list="tool-names" />
-            <datalist id="tool-names"></datalist>
-          </div>
-          <textarea class="input area" id="ex-args" rows="6" placeholder='{"query": "mcp"}'></textarea>
-          <button class="btn primary" id="btn-exec">Esegui</button>
-          <pre class="code" id="ex-out">// risultato qui</pre>
-        </div>
-      </section>
+        <section class="view" id="view-credentials" aria-labelledby="credentials-title">
+          <div class="subpage-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> ACCOUNT VAULT</div><h1 id="credentials-title">Credentials stay yours.</h1><p>Collega gli account senza esporre token nel browser o nel codice frontend.</p></div><div class="security-stamp"><span>▣</span> SERVER-SIDE SECRETS</div></div>
+          <div class="credential-warning"><span class="warning-symbol">!</span><div><strong>Credential management is not exposed as a browser API yet.</strong><p>Per sicurezza, questa UI non raccoglie né memorizza token. Usa la CLI o l'SDK: i segreti vengono gestiti dal runtime Omni-MCP.</p></div></div>
+          <div class="credential-grid"><article class="panel credential-card"><span class="section-kicker">01 / LINK ACCOUNT</span><h3>Connect a provider</h3><p>Collega un account al profilo utente usando una API key o le credenziali richieste dal provider.</p><pre class="command-block">omnimcp link &lt;provider&gt; \\
+  --user local \\
+  --secret KEY=VALUE</pre><button class="button button-outline" data-copy="omnimcp link &lt;provider&gt; --user local --secret KEY=VALUE">Copy command</button></article><article class="panel credential-card"><span class="section-kicker">02 / REVIEW ACCOUNTS</span><h3>Inspect linked accounts</h3><p>Visualizza gli account collegati e i nomi delle chiavi configurate, senza stampare i valori segreti.</p><pre class="command-block">omnimcp accounts --user local</pre><button class="button button-outline" data-copy="omnimcp accounts --user local">Copy command</button></article><article class="panel credential-card"><span class="section-kicker">03 / REVOKE ACCESS</span><h3>Unlink an account</h3><p>Rimuovi l'associazione di un account quando non serve più o quando ruoti le credenziali.</p><pre class="command-block">omnimcp unlink &lt;accountId&gt; \\
+  --user local</pre><button class="button button-outline" data-copy="omnimcp unlink &lt;accountId&gt; --user local">Copy command</button></article></div>
+          <div class="vault-note"><span class="vault-icon">◈</span><div><strong>SecretVault · AES-256-GCM</strong><p>Omni-MCP include un vault per la protezione dei segreti. La cifratura effettiva dipende dalla configurazione della chiave e dal percorso di persistenza del runtime.</p></div></div>
+        </section>
+
+        <section class="view" id="view-security" aria-labelledby="security-title">
+          <div class="subpage-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> SECURITY CENTER</div><h1 id="security-title">Control the access.</h1><p>Una vista chiara delle protezioni e delle policy che governano il gateway.</p></div><div class="security-stamp"><span>◉</span> POLICY OVERVIEW</div></div>
+          <div class="security-grid"><article class="panel security-card"><div class="security-card-icon icon-violet">⌑</div><span class="section-kicker">GATEWAY AUTH</span><h3 id="security-auth-title">Checking authentication</h3><p id="security-auth-copy">The gateway authentication state will appear here after the health check.</p><div class="security-card-foot" id="security-auth-foot">/health</div></article><article class="panel security-card"><div class="security-card-icon icon-cyan">⛨</div><span class="section-kicker">TOOL APPROVALS</span><h3>Policy-based execution</h3><p>Le policy del catalogo distinguono tool automatici, rischiosi e operazioni che richiedono sempre una conferma.</p><div class="policy-tags"><span class="policy-tag policy-never">NEVER · automatic</span><span class="policy-tag policy-risky">RISKY · gated</span><span class="policy-tag policy-always">ALWAYS · confirm</span></div></article><article class="panel security-card"><div class="security-card-icon icon-green">◇</div><span class="section-kicker">SECRET ISOLATION</span><h3>Per-server credentials</h3><p>Le credenziali devono essere limitate al server che ne ha bisogno. Il frontend non legge né stampa valori segreti.</p><div class="security-card-foot">Secret redaction enabled in gateway responses</div></article></div>
+          <div class="panel security-checklist"><div class="panel-heading"><div><span class="section-kicker">BOUNDARIES</span><h3>What this console can access</h3></div></div><div class="boundary-row"><span class="boundary-icon good">✓</span><div><strong>Public health endpoint</strong><small>GET /health reports runtime status.</small></div><span class="boundary-state">AVAILABLE</span></div><div class="boundary-row"><span class="boundary-icon good">✓</span><div><strong>Authenticated tool discovery</strong><small>GET /tools requires the gateway API key when auth is enabled.</small></div><span class="boundary-state">AVAILABLE</span></div><div class="boundary-row"><span class="boundary-icon good">✓</span><div><strong>Tool execution</strong><small>POST /execute follows the gateway's tool authorization and approval checks.</small></div><span class="boundary-state">AVAILABLE</span></div><div class="boundary-row"><span class="boundary-icon pending">…</span><div><strong>Account and connector administration</strong><small>Management is currently performed through CLI/SDK, not browser endpoints.</small></div><span class="boundary-state state-pending">CLI / SDK</span></div><div class="boundary-row"><span class="boundary-icon pending">…</span><div><strong>Approval queue dashboard</strong><small>Pending approvals are not exposed through a dedicated gateway endpoint yet.</small></div><span class="boundary-state state-pending">NOT EXPOSED</span></div></div>
+        </section>
+
+        <footer class="app-footer"><span>OMNI-MCP <b>·</b> OPEN-SOURCE MCP INFRASTRUCTURE</span><span>LOCAL-FIRST BY DESIGN <i>◈</i></span></footer>
+      </div>
     </main>
   </div>
-
-  <script src="/ui/app.js" type="module"></script>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/ui/app.js" defer></script>
 </body>
 </html>

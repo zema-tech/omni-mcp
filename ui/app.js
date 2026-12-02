@@ -1,197 +1,280 @@
-const meta = {
-  home: ["Home", "Panoramica del tuo hub MCP"],
-  apps: ["Apps", "Catalogo integrazioni e stato"],
-  tools: ["Tools", "Tool live dal gateway"],
-  accounts: ["Accounts", "Credenziali isolate per utente"],
-  connectors: ["Connectors", "Server locali e remoti"],
-  session: ["Session", "Sessione avviata da host"],
-  gateway: ["Gateway", "Endpoint HTTP e MCP JSON-RPC"],
-  approvals: ["Approvals", "Policy e conferme"],
-  execute: ["Execute", "Chiama un tool subito"],
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+const state = { health: null, tools: [], selectedTool: null, category: "all", toastTimer: null };
+const pages = {
+  overview: ["Overview", "Your MCP control plane"],
+  integrations: ["Integration Hub", "Discover and configure integrations"],
+  servers: ["MCP Servers", "Universal Connector and live connections"],
+  tools: ["Tool Explorer", "Discover and invoke live tools"],
+  gateway: ["Gateway", "HTTP and MCP access points"],
+  credentials: ["Credentials", "Account links and secret handling"],
+  security: ["Security & Policies", "Gateway access and execution boundaries"],
 };
-
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => [...document.querySelectorAll(s)];
-
+const integrations = [
+  { id: "e2b-sandbox", name: "E2B Sandbox", category: "system", status: "integrated", icon: "⌘", description: "Cloud desktop, computer-use and code interpreter sandboxes." },
+  { id: "termux", name: "Termux · Android", category: "system", status: "integrated", icon: "▣", description: "Bridge to Android device capabilities and local workflows." },
+  { id: "filesystem", name: "Filesystem", category: "system", status: "available", icon: "▤", description: "Read, write, search and manage local files." },
+  { id: "github", name: "GitHub", category: "development", status: "available", icon: "⌘", description: "Repositories, issues, pull requests and code search." },
+  { id: "discord", name: "Discord", category: "communication", status: "available", icon: "◉", description: "Messages, channels and guild management." },
+  { id: "gmail", name: "Gmail", category: "email", status: "available", icon: "✉", description: "Read, search, send and manage email." },
+  { id: "notion", name: "Notion", category: "productivity", status: "available", icon: "N", description: "Pages, databases, blocks and search." },
+  { id: "slack", name: "Slack", category: "communication", status: "available", icon: "#", description: "Channels, messages and workspace conversations." },
+  { id: "google-drive", name: "Google Drive", category: "storage", status: "available", icon: "△", description: "Search, read and manage Drive files." },
+];
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
 function headers() {
-  const h = { Accept: "application/json" };
-  const key = $("#api-key")?.value?.trim();
-  if (key) h.Authorization = `Bearer ${key}`;
-  return h;
+  const result = { Accept: "application/json" };
+  const key = $("#api-key")?.value.trim();
+  if (key) result.Authorization = "Bearer " + key;
+  return result;
 }
-
-async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    ...opts,
-    headers: { ...headers(), ...(opts.headers || {}) },
-  });
-  const text = await res.text();
-  let data;
-  try { data = JSON.parse(text); } catch { data = { raw: text }; }
-  if (!res.ok) throw new Error(data.error || res.statusText || text);
-  return data;
+async function api(path, options = {}) {
+  const response = await fetch(path, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
+  const bodyText = await response.text();
+  let body;
+  try { body = bodyText ? JSON.parse(bodyText) : {}; } catch { body = { raw: bodyText }; }
+  if (!response.ok) {
+    const error = new Error(body.error || response.statusText || "Request failed");
+    error.status = response.status;
+    throw error;
+  }
+  return body;
 }
-
-function setView(name) {
-  $$(".view").forEach((v) => v.classList.remove("active"));
-  $$(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
-  const el = $(`#view-${name}`);
-  if (el) el.classList.add("active");
-  const [t, s] = meta[name] || [name, ""];
-  $("#view-title").textContent = t;
-  $("#view-sub").textContent = s;
-  history.replaceState(null, "", `#${name}`);
+function toast(message, error = false) {
+  const element = $("#toast");
+  element.textContent = message;
+  element.classList.toggle("error", error);
+  element.classList.add("show");
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => element.classList.remove("show"), 2600);
 }
-
+async function copyText(value) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(value);
+    else {
+      const area = document.createElement("textarea");
+      area.value = value;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.append(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    toast("Copied to clipboard");
+  } catch { toast("Unable to access clipboard", true); }
+}
+function goTo(name) {
+  if (!pages[name]) name = "overview";
+  $$(".view").forEach((view) => view.classList.toggle("active", view.id === "view-" + name));
+  $$(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === name));
+  $("#breadcrumb-current").textContent = pages[name][0];
+  document.title = "Omni-MCP · " + pages[name][0];
+  history.replaceState(null, "", "#" + name);
+  if (name === "tools") loadTools();
+  if (name === "overview" || name === "gateway" || name === "servers") loadHealth();
+}
+function setGatewayState(health, error) {
+  const dot = $("#sidebar-dot");
+  const online = !!health?.running;
+  dot.classList.toggle("online", online);
+  dot.classList.toggle("offline", !online && !!error);
+  $("#sidebar-status").textContent = online ? "Gateway online" : error ? "Gateway unavailable" : "Gateway offline";
+  $("#sidebar-url").textContent = health?.url || window.location.host;
+  $("#metric-health").textContent = online ? "Online" : error ? "Offline" : "Stopped";
+  $("#metric-health-dot").className = "metric-dot " + (online ? "online" : "offline");
+  $("#metric-health-note").textContent = online ? "Gateway is responding" : (error || "No active gateway");
+  $("#metric-servers").textContent = Array.isArray(health?.servers) ? health.servers.length : "—";
+  $("#metric-server-note").textContent = Array.isArray(health?.servers) && health.servers.length ? "Connected to gateway" : "No connected servers";
+  $("#metric-tools").textContent = Number.isFinite(health?.toolCount) ? health.toolCount : "—";
+  $("#metric-auth").textContent = health ? (health.authRequired ? "Protected" : "Open") : "—";
+  $("#metric-auth-note").textContent = health ? (health.authRequired ? "API key required for API routes" : "No API key configured") : "Authentication state";
+  $("#gateway-live-label").textContent = online ? "Gateway responding" : "Gateway unavailable";
+  $("#server-live-label").textContent = online ? "Runtime connected" : "Runtime unavailable";
+  $("#security-auth-title").textContent = health ? (health.authRequired ? "API key protection enabled" : "No API key configured") : "Authentication unknown";
+  $("#security-auth-copy").textContent = health ? (health.authRequired ? "Protected routes require a Bearer token or X-Api-Key header." : "The gateway currently accepts API requests without a key. Configure OMNIMCP_GATEWAY_KEY to protect it.") : "The gateway health endpoint could not be reached.";
+  $("#security-auth-foot").textContent = health ? (health.authRequired ? "AUTH REQUIRED" : "AUTH NOT REQUIRED") : "STATUS UNKNOWN";
+  $("#gateway-base-url").textContent = health?.url || window.location.origin;
+  $("#health-json").textContent = health ? JSON.stringify(health, null, 2) : (error || "No health data available.");
+  $("#last-updated").textContent = "Last sync · " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  renderServers(health?.servers || []);
+}
+function renderServers(servers) {
+  const html = servers.length ? servers.map((name) => '<div class="server-row"><span class="server-symbol">⌘</span><span class="server-row-copy"><strong>' + escapeHTML(name) + '</strong><small>Connected MCP server</small></span><span class="server-state">CONNECTED</span></div>').join("") : '<div class="empty-state compact"><span class="empty-symbol">⌘</span><strong>No connected servers</strong><p>Register a connector and start a session to see it here.</p></div>';
+  $("#overview-servers").innerHTML = html;
+  $("#server-list").innerHTML = html;
+  $("#server-connected-count").textContent = servers.length;
+}
 async function loadHealth() {
   try {
-    const h = await api("/health");
-    $("#stat-health").textContent = h.running ? "online" : "off";
-    $("#stat-servers").textContent = (h.servers || []).length;
-    $("#stat-tools").textContent = h.toolCount ?? "—";
-    $("#stat-auth").textContent = h.authRequired ? "required" : "open";
-    $("#gateway-json").textContent = JSON.stringify(h, null, 2);
-    $("#session-chip").textContent = (h.servers || []).join(", ") || "no servers";
-    const pill = $("#status-pill");
-    pill.textContent = h.running ? "● online" : "● offline";
-    pill.className = "pill" + (h.running ? "" : " bad");
-
-    $("#session-kv").innerHTML = `
-      <div><span>URL</span><span>${h.url || location.origin}</span></div>
-      <div><span>MCP</span><span>${h.mcpUrl || location.origin + "/mcp"}</span></div>
-      <div><span>Servers</span><span>${(h.servers || []).join(", ") || "—"}</span></div>
-      <div><span>Tools</span><span>${h.toolCount ?? 0}</span></div>
-      <div><span>Auth</span><span>${h.authRequired ? "yes" : "no"}</span></div>
-    `;
-  } catch (e) {
-    $("#status-pill").textContent = "● error";
-    $("#status-pill").className = "pill bad";
-    $("#stat-health").textContent = "error";
+    const health = await api("/health");
+    state.health = health;
+    setGatewayState(health, null);
+  } catch (error) {
+    state.health = null;
+    setGatewayState(null, error.message);
   }
 }
-
-const CATALOG = [
-  { id: "github", name: "GitHub", category: "development", description: "Repo, issue, PR e code search", tools: 9 },
-  { id: "discord", name: "Discord", category: "communication", description: "Messaggi, canali e guild", tools: 5 },
-  { id: "gmail", name: "Gmail", category: "email", description: "Leggi e invia email", tools: 6 },
-  { id: "notion", name: "Notion", category: "productivity", description: "Pagine e database", tools: 6 },
-  { id: "slack", name: "Slack", category: "communication", description: "Canali e messaggi", tools: 7 },
-  { id: "google-drive", name: "Google Drive", category: "storage", description: "File Drive", tools: 6 },
-  { id: "e2b-sandbox", name: "E2B Sandbox", category: "system", description: "Desktop e code interpreter", tools: 8 },
-  { id: "termux", name: "Termux", category: "system", description: "Android device bridge", tools: 9 },
-  { id: "filesystem", name: "Filesystem", category: "system", description: "File locali", tools: 4 },
-];
-
-function renderApps(q = "") {
-  const query = q.toLowerCase();
-  const list = CATALOG.filter(
-    (a) =>
-      !query ||
-      a.id.includes(query) ||
-      a.name.toLowerCase().includes(query) ||
-      a.category.includes(query) ||
-      a.description.toLowerCase().includes(query),
-  );
-  $("#apps-grid").innerHTML = list
-    .map(
-      (a) => `
-    <article class="card glass app-card">
-      <h3>${a.name}</h3>
-      <p class="muted" style="margin:0;font-size:13px">${a.description}</p>
-      <div class="meta">
-        <span class="tag">${a.category}</span>
-        <span class="tag ok">${a.tools} tools</span>
-        <span class="tag">${a.id}</span>
-      </div>
-    </article>`,
-    )
-    .join("");
+function connectedIntegration(id) {
+  return (state.health?.servers || []).some((server) => String(server).toLowerCase() === id.toLowerCase());
 }
-
+function renderIntegrations() {
+  const query = $("#integration-search").value.trim().toLowerCase();
+  const list = integrations.filter((item) => (state.category === "all" || item.category === state.category) && (!query || [item.id, item.name, item.category, item.description].join(" ").toLowerCase().includes(query)));
+  $("#catalog-count").textContent = list.length;
+  $("#integration-grid").innerHTML = list.map((item) => {
+    const connected = connectedIntegration(item.id);
+    const status = connected ? "CONNECTED" : item.status === "integrated" ? "INTEGRATED" : "AVAILABLE";
+    const statusClass = connected ? "connected" : item.status;
+    return '<article class="integration-card"><div class="integration-card-top"><span class="app-logo">' + escapeHTML(item.icon) + '</span><span class="app-status ' + statusClass + '">' + status + '</span></div><h3>' + escapeHTML(item.name) + '</h3><p>' + escapeHTML(item.description) + '</p><div class="integration-card-foot"><span>' + escapeHTML(item.category.toUpperCase()) + '</span><button type="button" data-setup-app="' + escapeHTML(item.id) + '">Setup guide ↗</button></div></article>';
+  }).join("") || '<div class="empty-state"><strong>No integrations found</strong><p>Try a different search or category.</p></div>';
+}
+function shellQuote(value) { return "'" + String(value).replace(/'/g, "'\\''") + "'"; }
+function makeLocalCommand() {
+  const name = $("#local-name").value.trim();
+  const command = $("#local-command").value.trim();
+  const args = $("#local-args").value.split(",").map((part) => part.trim()).filter(Boolean);
+  if (!name || !command) { toast("Enter a connector name and command", true); return; }
+  const result = "omnimcp connectors add-local --name " + shellQuote(name) + " --command " + shellQuote(command) + (args.length ? " --args " + shellQuote(args.join(",")) : "");
+  $("#local-command-preview").textContent = result;
+  $("#local-command-preview").classList.remove("hidden");
+  copyText(result);
+}
+function makeRemoteCommand() {
+  const name = $("#remote-name").value.trim();
+  const url = $("#remote-url").value.trim();
+  if (!name || !url) { toast("Enter a connector name and URL", true); return; }
+  try { const parsed = new URL(url); if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error("Invalid protocol"); }
+  catch { toast("Enter a valid HTTP or HTTPS URL", true); return; }
+  const result = "omnimcp connectors add-remote --name " + shellQuote(name) + " --url " + shellQuote(url);
+  $("#remote-command-preview").textContent = result;
+  $("#remote-command-preview").classList.remove("hidden");
+  copyText(result);
+}
 async function loadTools() {
+  const list = $("#tool-list");
   try {
     const data = await api("/tools");
-    const tools = data.tools || [];
-    const q = ($("#tools-q")?.value || "").toLowerCase();
-    const filtered = tools.filter(
-      (t) =>
-        !q ||
-        t.name.toLowerCase().includes(q) ||
-        (t.server || "").toLowerCase().includes(q) ||
-        (t.description || "").toLowerCase().includes(q),
-    );
-    $("#tools-body").innerHTML = filtered
-      .map(
-        (t) => `
-      <tr>
-        <td><code>${t.qualifiedName || t.name}</code></td>
-        <td>${t.server || "—"}</td>
-        <td class="muted">${t.description || ""}</td>
-      </tr>`,
-      )
-      .join("") || `<tr><td colspan="3" class="muted">Nessun tool connesso. Avvia host con --apps e --connect.</td></tr>`;
-
-    $("#tool-names").innerHTML = tools
-      .map((t) => `<option value="${t.qualifiedName || t.name}"></option>`)
-      .join("");
-  } catch (e) {
-    $("#tools-body").innerHTML = `<tr><td colspan="3" class="muted">${e.message}</td></tr>`;
+    state.tools = Array.isArray(data.tools) ? data.tools : [];
+    $("#tools-total").textContent = state.tools.length;
+    $("#nav-tool-count").textContent = state.tools.length;
+    renderToolList();
+    if (state.selectedTool) {
+      const current = state.tools.find((tool) => (tool.qualifiedName || tool.name) === (state.selectedTool.qualifiedName || state.selectedTool.name));
+      if (current) selectTool(current);
+      else clearSelectedTool();
+    }
+  } catch (error) {
+    state.tools = [];
+    $("#tools-total").textContent = "—";
+    $("#nav-tool-count").textContent = "!";
+    list.innerHTML = '<div class="empty-state"><span class="empty-symbol">⟡</span><strong>' + (error.status === 401 ? "API key required" : "Unable to load tools") + '</strong><p>' + escapeHTML(error.message) + '</p><p>Enter the gateway key in the top bar, then refresh.</p></div>';
+    clearSelectedTool();
   }
 }
-
-async function executeTool() {
-  const tool = $("#ex-tool").value.trim();
-  let args = {};
-  const raw = $("#ex-args").value.trim();
-  if (raw) {
-    try { args = JSON.parse(raw); }
-    catch { $("#ex-out").textContent = "JSON args non valido"; return; }
-  }
-  $("#ex-out").textContent = "…";
+function renderToolList() {
+  const query = $("#tool-search").value.trim().toLowerCase();
+  const list = state.tools.filter((tool) => [tool.qualifiedName, tool.name, tool.server, tool.description].join(" ").toLowerCase().includes(query));
+  $("#tool-list").innerHTML = list.map((tool) => {
+    const name = tool.qualifiedName || tool.name;
+    const selected = state.selectedTool && (state.selectedTool.qualifiedName || state.selectedTool.name) === name;
+    return '<button type="button" class="tool-list-item ' + (selected ? "selected" : "") + '" data-tool-name="' + escapeHTML(name) + '"><span class="tool-list-symbol">⟡</span><span class="tool-list-copy"><strong>' + escapeHTML(name) + '</strong><small>' + escapeHTML(tool.server || "Unknown server") + '</small></span><span class="tool-list-arrow">›</span></button>';
+  }).join("") || '<div class="empty-state compact"><strong>No matching tools</strong><p>Check the filter or connect an MCP server.</p></div>';
+}
+function clearSelectedTool() {
+  state.selectedTool = null;
+  $("#selected-tool-name").textContent = "Select a tool";
+  $("#selected-tool-server").textContent = "NO SELECTION";
+  $("#selected-tool-description").textContent = "Choose a tool from the list to inspect its schema and prepare a call.";
+  $("#tool-schema").textContent = "Select a tool to view its input schema.";
+  $("#execute-args").value = "{}";
+  $("#execute-tool").disabled = true;
+  $("#copy-schema").disabled = true;
+  $("#execute-result").classList.add("hidden");
+}
+function selectTool(tool) {
+  state.selectedTool = tool;
+  const name = tool.qualifiedName || tool.name;
+  $("#selected-tool-name").textContent = name;
+  $("#selected-tool-server").textContent = tool.server || "LIVE TOOL";
+  $("#selected-tool-description").textContent = tool.description || "No description supplied by this MCP server.";
+  $("#tool-schema").textContent = JSON.stringify(tool.inputSchema || { type: "object", properties: {} }, null, 2);
+  $("#execute-args").value = "{}";
+  $("#execute-tool").disabled = false;
+  $("#copy-schema").disabled = false;
+  $("#execute-result").classList.add("hidden");
+  renderToolList();
+}
+async function executeSelectedTool() {
+  if (!state.selectedTool) return;
+  let args;
+  try { args = JSON.parse($("#execute-args").value || "{}"); }
+  catch { toast("Arguments must be valid JSON", true); return; }
+  if (!args || Array.isArray(args) || typeof args !== "object") { toast("Arguments must be a JSON object", true); return; }
+  const button = $("#execute-tool");
+  const output = $("#execute-result");
+  button.disabled = true;
+  button.textContent = "Running…";
+  output.classList.remove("hidden");
+  output.textContent = "Waiting for gateway response…";
   try {
-    const data = await api("/execute", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tool, arguments: args }),
-    });
-    $("#ex-out").textContent = JSON.stringify(data, null, 2);
-  } catch (e) {
-    $("#ex-out").textContent = String(e.message || e);
+    const name = state.selectedTool.qualifiedName || state.selectedTool.name;
+    const result = await api("/execute", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tool: name, arguments: args }) });
+    output.textContent = JSON.stringify(result, null, 2);
+  } catch (error) {
+    output.textContent = JSON.stringify({ error: error.message, status: error.status || null }, null, 2);
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Run tool <span>→</span>';
   }
 }
-
-function bind() {
-  $$(".nav-btn").forEach((b) => b.addEventListener("click", () => {
-    setView(b.dataset.view);
-    if (b.dataset.view === "tools") loadTools();
-    if (b.dataset.view === "gateway" || b.dataset.view === "session" || b.dataset.view === "home") loadHealth();
+function bindEvents() {
+  $$("[data-view]").forEach((button) => button.addEventListener("click", () => goTo(button.dataset.view)));
+  $$("[data-jump]").forEach((button) => button.addEventListener("click", () => goTo(button.dataset.jump)));
+  $("#refresh-button").addEventListener("click", async () => { await loadHealth(); await loadTools(); renderIntegrations(); toast("Runtime refreshed"); });
+  $("#servers-refresh").addEventListener("click", loadHealth);
+  $("#integration-search").addEventListener("input", renderIntegrations);
+  $$("#integration-filters [data-category]").forEach((button) => button.addEventListener("click", () => {
+    state.category = button.dataset.category;
+    $$("#integration-filters [data-category]").forEach((item) => item.classList.toggle("active", item === button));
+    renderIntegrations();
   }));
-  $$(".jump").forEach((b) => b.addEventListener("click", () => {
-    setView(b.dataset.jump);
-    if (b.dataset.jump === "gateway") loadHealth();
-  }));
-  $("#btn-refresh")?.addEventListener("click", () => {
-    loadHealth();
-    loadTools();
-    renderApps($("#apps-q")?.value || "");
+  $("#integration-grid").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-setup-app]");
+    if (!button) return;
+    const id = button.dataset.setupApp;
+    copyText("omnimcp setup " + id + "\nomnimcp host -- --apps " + id + " --connect");
   });
-  $("#apps-q")?.addEventListener("input", (e) => renderApps(e.target.value));
-  $("#tools-q")?.addEventListener("input", () => loadTools());
-  $("#btn-exec")?.addEventListener("click", executeTool);
-  $("#btn-link")?.addEventListener("click", () => {
-    alert("Per collegare account in modo persistente usa la CLI:\n\nomnimcp link <provider> --user local --secret KEY=value");
+  $("#make-local-command").addEventListener("click", makeLocalCommand);
+  $("#make-remote-command").addEventListener("click", makeRemoteCommand);
+  $("#tool-search").addEventListener("input", renderToolList);
+  $("#tool-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-tool-name]");
+    if (!button) return;
+    const tool = state.tools.find((item) => (item.qualifiedName || item.name) === button.dataset.toolName);
+    if (tool) selectTool(tool);
   });
-  $("#btn-local")?.addEventListener("click", () => {
-    alert("Persistenza connector via CLI:\n\nomnimcp connectors add-local --name … --command …");
+  $("#execute-tool").addEventListener("click", executeSelectedTool);
+  $("#copy-schema").addEventListener("click", () => { if (state.selectedTool) copyText(JSON.stringify(state.selectedTool.inputSchema || {}, null, 2)); });
+  $("#copy-health").addEventListener("click", () => { if (state.health) copyText(JSON.stringify(state.health, null, 2)); });
+  $("#toggle-key").addEventListener("click", () => { const input = $("#api-key"); input.type = input.type === "password" ? "text" : "password"; });
+  $("#api-key").addEventListener("keydown", (event) => { if (event.key === "Enter") { loadTools(); toast("Refreshing authenticated tools"); } });
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-copy]");
+    if (button) copyText(button.dataset.copy);
+    const targetButton = event.target.closest("[data-copy-target]");
+    if (targetButton) { const target = $("#" + targetButton.dataset.copyTarget); if (target) copyText(target.textContent); }
   });
-  $("#btn-remote")?.addEventListener("click", () => {
-    alert("Persistenza connector via CLI:\n\nomnimcp connectors add-remote --name … --url …");
-  });
+  window.addEventListener("hashchange", () => goTo(location.hash.slice(1)));
 }
-
-const initial = location.hash.replace("#", "") || "home";
-bind();
-setView(meta[initial] ? initial : "home");
-renderApps();
-loadHealth();
-loadTools();
+async function init() {
+  bindEvents();
+  renderIntegrations();
+  goTo(location.hash.slice(1) || "overview");
+  await loadHealth();
+  await loadTools();
+  renderIntegrations();
+}
+init();
