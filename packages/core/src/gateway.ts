@@ -1,6 +1,5 @@
 /**
- * MCP Gateway — HTTP JSON-RPC (MCP-shaped) + REST helpers.
- * Auth required when apiKey set; optional allowedTools / user scopes.
+ * MCP Gateway — HTTP JSON-RPC + REST + optional static UI.
  */
 
 import {
@@ -16,6 +15,7 @@ import { redactSecrets } from "./security.js";
 import type { ApprovalQueue } from "./approvals.js";
 import { needsApproval, ApprovalRequiredError } from "./approvals.js";
 import type { ApprovalPolicy } from "./approvals.js";
+import { tryServeStatic } from "./static-ui.js";
 
 export interface GatewayOptions {
   host?: string;
@@ -23,19 +23,16 @@ export interface GatewayOptions {
   healthPath?: string;
   toolsPath?: string;
   executePath?: string;
-  /** MCP JSON-RPC endpoint */
   mcpPath?: string;
-  /** Required in production — empty allows open access (dev only) */
   apiKey?: string;
-  /** If true, refuse apiKey is non-empty on start */
   requireAuth?: boolean;
-  /** Optional tool allowlist for this gateway instance */
   allowedTools?: string[];
-  /** Hook approvals for tools/call when set */
   approvals?: ApprovalQueue;
   sessionId?: string;
   userId?: string;
   defaultApprovalPolicy?: ApprovalPolicy;
+  /** Directory with index.html (OmniMCP UI) */
+  staticDir?: string;
 }
 
 export interface GatewayStatus {
@@ -45,6 +42,7 @@ export interface GatewayStatus {
   servers: string[];
   toolCount: number;
   authRequired: boolean;
+  ui?: boolean;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -78,19 +76,16 @@ export class McpGateway {
   private router = new ToolRouter();
   private tools: LiveTool[] = [];
   private http?: Server;
-  private opts: Required<
-    Pick<
-      GatewayOptions,
-      | "host"
-      | "port"
-      | "healthPath"
-      | "toolsPath"
-      | "executePath"
-      | "mcpPath"
-      | "apiKey"
-      | "requireAuth"
-    >
-  > & GatewayOptions;
+  private opts: GatewayOptions & {
+    host: string;
+    port: number;
+    healthPath: string;
+    toolsPath: string;
+    executePath: string;
+    mcpPath: string;
+    apiKey: string;
+    requireAuth: boolean;
+  };
   private baseUrl?: string;
 
   constructor(opts: GatewayOptions = {}) {
@@ -108,6 +103,7 @@ export class McpGateway {
       sessionId: opts.sessionId,
       userId: opts.userId,
       defaultApprovalPolicy: opts.defaultApprovalPolicy ?? "risky",
+      staticDir: opts.staticDir,
     };
   }
 
@@ -137,6 +133,7 @@ export class McpGateway {
       servers: this.servers.map((s) => s.name),
       toolCount: this.tools.length,
       authRequired: !!this.opts.apiKey,
+      ui: !!this.opts.staticDir,
     };
   }
 
@@ -182,7 +179,6 @@ export class McpGateway {
       const ok = await this.opts.approvals.waitForDecision(req.id, 120_000);
       if (!ok) throw new Error(`Tool "${bare}" denied or approval timed out`);
     } else if (gate.required && !this.opts.approvals) {
-      // Cannot silently skip always/risky without an approval channel
       throw new ApprovalRequiredError({
         id: "gw_no_queue",
         sessionId: this.opts.sessionId ?? "gateway",
@@ -215,7 +211,7 @@ export class McpGateway {
         return rpcResult(id, {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "omnimcp-gateway", version: "0.5.0" },
+          serverInfo: { name: "omnimcp-gateway", version: "0.5.1" },
         });
       case "notifications/initialized":
         return null;
@@ -288,10 +284,25 @@ export class McpGateway {
         return;
       }
 
+      // Static UI first (no auth for assets / shell)
+      if (
+        this.opts.staticDir &&
+        (url.pathname === "/" ||
+          url.pathname.startsWith("/ui") ||
+          url.pathname === "/index.html")
+      ) {
+        if (tryServeStatic(req, res, this.opts.staticDir)) return;
+      }
+
       if (url.pathname === this.opts.healthPath) {
         json(res, 200, this.status());
         return;
       }
+
+      // API auth
+      const isPublicAsset =
+        this.opts.staticDir && tryServeStatic(req, res, this.opts.staticDir);
+      if (isPublicAsset) return;
 
       if (!this.auth(req)) {
         json(res, 401, { error: "unauthorized" });
@@ -338,8 +349,18 @@ export class McpGateway {
         if (req.method === "POST" && url.pathname === this.opts.mcpPath) {
           const raw = await readBody(req);
           const parsed = JSON.parse(raw || "{}") as
-            | { jsonrpc?: string; id?: unknown; method?: string; params?: Record<string, unknown> }
-            | Array<{ jsonrpc?: string; id?: unknown; method?: string; params?: Record<string, unknown> }>;
+            | {
+                jsonrpc?: string;
+                id?: unknown;
+                method?: string;
+                params?: Record<string, unknown>;
+              }
+            | Array<{
+                jsonrpc?: string;
+                id?: unknown;
+                method?: string;
+                params?: Record<string, unknown>;
+              }>;
 
           if (Array.isArray(parsed)) {
             const results = [];
@@ -364,6 +385,7 @@ export class McpGateway {
         json(res, 404, {
           error: "not found",
           endpoints: [
+            "/",
             this.opts.healthPath,
             this.opts.toolsPath,
             this.opts.executePath,
@@ -384,7 +406,7 @@ export class McpGateway {
 
     this.baseUrl = `http://${this.opts.host}:${this.opts.port}`;
     console.log(
-      `[OmniMCP Gateway] ${this.baseUrl}  mcp=${this.opts.mcpPath} auth=${!!this.opts.apiKey}`,
+      `[OmniMCP Gateway] ${this.baseUrl}  ui=${!!this.opts.staticDir} mcp=${this.opts.mcpPath}`,
     );
     return this.baseUrl;
   }

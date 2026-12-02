@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 /**
- * OmniMCP host — avvia gateway + session monorepo in un comando.
+ * OmniMCP host — gateway + UI + session monorepo.
  *
  *   pnpm host
- *   pnpm host -- --port 3920 --apps github,notion --connect
- *   OMNIMCP_GATEWAY_KEY=secret pnpm start
+ *   open http://127.0.0.1:3920
  */
 
 import { spawn } from "node:child_process";
@@ -14,6 +13,7 @@ import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const coreEntry = join(root, "packages/core/dist/index.js");
+const uiDir = join(root, "ui");
 
 function parseArgs(argv) {
   const flags = {};
@@ -32,13 +32,12 @@ function parseArgs(argv) {
   return flags;
 }
 
-function run(cmd, args, opts = {}) {
+function run(cmd, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
       cwd: root,
       stdio: "inherit",
       shell: process.platform === "win32",
-      ...opts,
     });
     child.on("exit", (code) =>
       code === 0 ? resolve() : reject(new Error(`${cmd} exited ${code}`)),
@@ -50,18 +49,17 @@ function run(cmd, args, opts = {}) {
 async function ensureBuild() {
   if (existsSync(coreEntry) && process.env.OMNIMCP_SKIP_BUILD === "1") return;
   if (existsSync(coreEntry) && process.argv.includes("--no-build")) return;
-  if (!existsSync(coreEntry)) {
-    console.log("[host] building @omnimcp/core …");
-    await run("pnpm", ["--filter", "@omnimcp/core", "run", "build"]);
-  }
+  console.log("[host] building @omnimcp/core …");
+  await run("pnpm", ["--filter", "@omnimcp/core", "run", "build"]);
 }
 
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
   await ensureBuild();
 
-  const { OmniMCP, McpGateway } = await import(
-    `file://${coreEntry}`
+  const { OmniMCP, McpGateway } = await import(`file://${coreEntry}`);
+  const { connectServers } = await import(
+    `file://${join(root, "packages/core/dist/transport.js")}`
   );
 
   const port = Number(
@@ -73,9 +71,7 @@ async function main() {
     process.env.OMNIMCP_GATEWAY_KEY ??
     "";
   const user = String(flags.user ?? process.env.OMNIMCP_USER ?? "local");
-  const apps = String(
-    flags.apps ?? process.env.OMNIMCP_APPS ?? "",
-  )
+  const apps = String(flags.apps ?? process.env.OMNIMCP_APPS ?? "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -84,16 +80,17 @@ async function main() {
     process.env.OMNIMCP_CONNECT === "1" ||
     apps.length > 0;
   const requireAuth = flags["require-auth"] === true;
+  const noUi = flags["no-ui"] === true;
 
   console.log("");
   console.log("  ╔══════════════════════════════════════╗");
-  console.log("  ║           OmniMCP host              ║");
+  console.log("  ║         OmniMCP host + UI           ║");
   console.log("  ╚══════════════════════════════════════╝");
   console.log(`  user      ${user}`);
   console.log(`  apps      ${apps.length ? apps.join(", ") : "(connectors only)"}`);
   console.log(`  connect   ${connect}`);
   console.log(`  listen    ${host}:${port}`);
-  console.log(`  auth      ${apiKey ? "api-key set" : requireAuth ? "REQUIRED" : "open (dev)"}`);
+  console.log(`  UI        ${noUi ? "off" : uiDir}`);
   console.log("");
 
   const omni = new OmniMCP({
@@ -104,7 +101,6 @@ async function main() {
     },
   });
 
-  // Connectors already persisted under ~/.omnimcp are auto-included
   const session = await omni.create(user, {
     apps,
     connect,
@@ -112,23 +108,10 @@ async function main() {
     gateway: false,
   });
 
-  const live = await session.liveTools().catch(() => []);
-  const connectedNames = session.servers.map((s) => s.name);
-
-  // Attach live clients from the session's internal map via refresh path:
-  // Gateway needs ConnectedServer[]; session doesn't expose them.
-  // Re-connect through a dedicated gateway path using transport helpers.
-  const { connectServers } = await import(
-    `file://${join(root, "packages/core/dist/transport.js")}`
-  );
-
   const { connected, errors } = await connectServers(
     session.servers.map((s) => ({
       ...s,
-      env: {
-        ...process.env,
-        ...s.env,
-      },
+      env: { ...process.env, ...s.env },
     })),
   );
 
@@ -144,11 +127,13 @@ async function main() {
     requireAuth,
     sessionId: session.sessionId,
     userId: user,
+    staticDir: noUi ? undefined : uiDir,
   });
   gw.attach(connected);
   const url = await gw.start();
 
   console.log("  ──────────────────────────────────────");
+  console.log(`  UI        ${url}/`);
   console.log(`  Gateway   ${url}`);
   console.log(`  MCP       ${url}/mcp`);
   console.log(`  Tools     ${url}/tools`);
@@ -157,7 +142,6 @@ async function main() {
   console.log(
     `  Servers   ${connected.map((c) => c.name).join(", ") || "(none yet)"}`,
   );
-  console.log(`  Live tools ${live.length || "(after connect)"}`);
   console.log("  ──────────────────────────────────────");
   console.log("  Ctrl+C to stop");
   console.log("");
