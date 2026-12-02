@@ -1,11 +1,8 @@
 /**
- * Approvals — gate risky tool calls before MCP execution.
- *
- * Inspired by Executor (tools and approvals: always / never / risky).
+ * Approvals — gate risky tool calls; cannot be silently skipped for policy=always.
  */
 
 export type ApprovalPolicy = "never" | "always" | "risky";
-
 export type ApprovalStatus = "pending" | "approved" | "denied" | "expired";
 
 export interface ApprovalRequest {
@@ -26,11 +23,12 @@ export interface ApprovalDecision {
   requestId: string;
   approved: boolean;
   note?: string;
+  /** Must match request.userId */
+  userId?: string;
 }
 
-/** Heuristic: tool names that look destructive / privileged */
 const RISKY_NAME =
-  /^(shell|exec|run_code|delete|remove|write|move|tap|click|long_press|sms|call|camera|ui_|execute_computer)/i;
+  /^(shell|exec|run_code|delete|remove|write|move|tap|click|long_press|sms|call|camera|ui_|execute_computer|push_files|create_or_update)/i;
 
 export function isRiskyToolName(toolName: string): boolean {
   return RISKY_NAME.test(toolName);
@@ -41,22 +39,30 @@ export function needsApproval(
   toolName: string,
 ): { required: boolean; reason: string } {
   const p = policy ?? "risky";
-  if (p === "never") {
-    return { required: false, reason: "policy=never" };
-  }
-  if (p === "always") {
-    return { required: true, reason: "policy=always" };
-  }
-  // risky
+  if (p === "never") return { required: false, reason: "policy=never" };
+  if (p === "always") return { required: true, reason: "policy=always" };
   if (isRiskyToolName(toolName)) {
-    return { required: true, reason: `policy=risky; tool "${toolName}" matches risk heuristic` };
+    return {
+      required: true,
+      reason: `policy=risky; tool "${toolName}" matches risk heuristic`,
+    };
   }
   return { required: false, reason: "policy=risky; tool not flagged" };
 }
 
+export class ApprovalRequiredError extends Error {
+  readonly request: ApprovalRequest;
+  constructor(request: ApprovalRequest) {
+    super(
+      `Approval required for tool "${request.toolName}" (${request.id}): ${request.reason}`,
+    );
+    this.name = "ApprovalRequiredError";
+    this.request = request;
+  }
+}
+
 export class ApprovalQueue {
   private byId = new Map<string, ApprovalRequest>();
-  /** Waiters: requestId → resolve */
   private waiters = new Map<
     string,
     { resolve: (ok: boolean) => void; timer?: ReturnType<typeof setTimeout> }
@@ -101,10 +107,6 @@ export class ApprovalQueue {
     return this.byId.get(id);
   }
 
-  /**
-   * Block until approve/deny or timeout.
-   * Returns true if approved.
-   */
   waitForDecision(requestId: string, timeoutMs = 120_000): Promise<boolean> {
     const existing = this.byId.get(requestId);
     if (!existing) return Promise.resolve(false);
@@ -140,6 +142,9 @@ export class ApprovalQueue {
     if (r.status !== "pending") {
       throw new Error(`Approval ${decision.requestId} already ${r.status}`);
     }
+    if (decision.userId && decision.userId !== r.userId) {
+      throw new Error("Approval decision user mismatch");
+    }
     r.status = decision.approved ? "approved" : "denied";
     r.resolvedAt = new Date().toISOString();
     const waiter = this.waiters.get(decision.requestId);
@@ -153,15 +158,3 @@ export class ApprovalQueue {
 }
 
 export const defaultApprovalQueue = new ApprovalQueue();
-
-/** Error thrown when execute needs approval and auto-wait is disabled */
-export class ApprovalRequiredError extends Error {
-  readonly request: ApprovalRequest;
-  constructor(request: ApprovalRequest) {
-    super(
-      `Approval required for tool "${request.toolName}" (${request.id}): ${request.reason}`,
-    );
-    this.name = "ApprovalRequiredError";
-    this.request = request;
-  }
-}
