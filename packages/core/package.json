@@ -1,7 +1,7 @@
 {
   "name": "@omnimcp/core",
-  "version": "0.3.0",
-  "description": "OmniMCP core — sessions, gateway, connector, accounts, approvals",
+  "version": "0.4.0",
+  "description": "OmniMCP core — sessions, gateway, connector, hub, auth, approvals",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

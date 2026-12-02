@@ -1,86 +1,47 @@
 # OmniMCP architecture
 
-Open-source **MCP-native** alternative to Composio, with ideas from
-[Composio](https://github.com/ComposioHQ/composio) and
-[Executor](https://github.com/UsefulSoftwareCo/executor).
+Open-source **MCP-native** alternative to Composio.
 
-## Design goals
+## Stack (v0.4)
 
-| Idea | Source | OmniMCP today |
-|------|--------|----------------|
-| Session per user, `create` → `tools` → `execute` | Composio | ✅ `@omnimcp/core` |
-| Toolkit / app catalog | Composio | ✅ `catalog.ts` + `registry/apps.json` |
-| Progressive tool loading | Composio | ✅ catalog descriptors → live `tools/list` |
-| Meta-tools (`search_tools`, `list_apps`) | Executor (`skills` + `execute`) | ✅ session methods + `execute` aliases |
-| Credentials never in agent context | Executor | ✅ only via `env` / process env on stdio servers |
-| Apps as isolated processes | Executor | ✅ each toolkit is its own MCP server |
-| Approvals before risky tools | Executor | ⏳ planned |
-| Hosted MCP URL per session | Composio / Executor | ⏳ placeholder URL |
-| Account linking (OAuth / API key once) | both | ⏳ planned |
+| Layer | Module |
+|-------|--------|
+| 1 Core | sessions, accounts, approvals, ToolRouter, SessionStore |
+| 2 Gateway | `McpGateway` HTTP `/tools` `/execute` |
+| 3 Connector | `UniversalConnector` local stdio + remote SSE |
+| 4 Hub | `IntegrationHub` catalog search + setup status |
+| 5 Auth | `AuthManager` + `SecretVault` (AES-GCM) + OAuth presets |
+| 6 Adapters | `@omnimcp/openai-agents`, `anthropic`, `generic` |
+| 7 CLI | `omnimcp` binary |
 
-## Current layout
+## Layout
 
 ```text
-omni-mcp/
-├── packages/core/          # sessions + transport + catalog
-│   └── src/
-│       ├── index.ts        # OmniMCP, Session
-│       ├── catalog.ts      # app → server config + tool descriptors
-│       └── transport.ts    # stdio + SSE MCP clients
-├── servers/
-│   ├── e2b-sandbox/        # TypeScript MCP (E2B desktop + code)
-│   └── termux/             # Go MCP (Android device)
-├── registry/apps.json
-└── packages/providers/     # framework adapters (stub)
+packages/core/src/
+  index.ts catalog.ts accounts.ts approvals.ts
+  transport.ts router.ts session-store.ts
+  connector.ts gateway.ts hub.ts auth.ts
+packages/cli/
+packages/providers/{openai-agents,anthropic,generic}/
+servers/{e2b-sandbox,termux}/
+registry/apps.json
 ```
 
-## Runtime flow
+## Runtime
 
 ```text
-Agent / SDK
-    │
-    ▼
-OmniMCP.create(userId, { apps: ["e2b-sandbox", "termux"] })
-    │
-    ├─ resolveApps() from catalog
-    ├─ connectServers()  → StdioClientTransport | SSEClientTransport
-    └─ Session
-           ├─ tools()      → live tools/list (or catalog fallback)
-           ├─ searchTools()
-           ├─ execute()    → client.callTool
-           └─ close()      → kill subprocesses / close SSE
+CLI / SDK / Agent adapter
+        │
+        ▼
+   OmniMCP.create
+        │
+   Hub + Auth + Accounts
+        │
+   resolve apps + connectors
+        │
+   connectServers (stdio/SSE)
+        │
+   ToolRouter + optional McpGateway
+        │
+   session.tools / execute / approve
 ```
-
-### E2B
-
-- stdio or HTTP server under `servers/e2b-sandbox`
-- requires `E2B_API_KEY` in session `env`
-
-### Termux
-
-- preferred: remote `url` (LAN or Cloudflare tunnel) so the agent runs on a PC
-- stdio only if the agent process is on the same Android/Termux host
-
-```ts
-await omni.create("u1", {
-  apps: ["e2b-sandbox"],
-  servers: [
-    { name: "termux", url: "https://xxxx.trycloudflare.com/mcp" },
-  ],
-  env: { E2B_API_KEY: process.env.E2B_API_KEY! },
-});
-```
-
-## Future (Executor / Composio-shaped)
-
-1. **Accounts** — store API keys / OAuth once; inject into server env at connect time
-2. **Approvals** — policy per tool (`always` / `never` / `risky`); pause execute until user confirms
-3. **Code mode** — single `execute` that runs short TS against multiple apps (Executor)
-4. **Session store** — persist `sessionId` across processes
-5. **Hosted gateway** — real `session.mcp.url` multiplex
-6. **Providers** — OpenAI Agents / Anthropic / Vercel AI adapters in `packages/providers`
-
-## Non-goals
-
-- Replacing official MCP servers when they exist (we prefer them via catalog `status: available`)
-- Shipping credentials to the LLM context window
