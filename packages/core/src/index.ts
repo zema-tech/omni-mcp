@@ -1,13 +1,11 @@
 /**
- * @omnimcp/core v0.4
- *
- * Sessions, gateway, connector, hub, auth, accounts, approvals
+ * @omnimcp/core v0.5
+ * Secure sessions, isolated credentials, MCP gateway, hub, auth
  */
 
 import {
   APP_CATALOG,
   resolveApps,
-  policyForTool,
   listIntegrations,
   integrationSetup,
   type ToolDescriptor,
@@ -45,12 +43,13 @@ import {
 } from "./connector.js";
 import { McpGateway, type GatewayOptions } from "./gateway.js";
 import { IntegrationHub, defaultHub } from "./hub.js";
+import { AuthManager, SecretVault, defaultAuth, OAUTH_PRESETS } from "./auth.js";
 import {
-  AuthManager,
-  SecretVault,
-  defaultAuth,
-  OAUTH_PRESETS,
-} from "./auth.js";
+  isolateServerEnv,
+  effectiveToolPolicy,
+  redactSecrets,
+} from "./security.js";
+import { OAuthStateStore } from "./oauth-state.js";
 import type { MCPServerConfig } from "./types.js";
 
 export type { MCPServerConfig } from "./types.js";
@@ -85,10 +84,7 @@ export {
 } from "./approvals.js";
 export { SessionStore, defaultSessionStore } from "./session-store.js";
 export { ToolRouter } from "./router.js";
-export {
-  UniversalConnector,
-  defaultConnector,
-} from "./connector.js";
+export { UniversalConnector, defaultConnector } from "./connector.js";
 export type {
   RegisterLocalInput,
   RegisterRemoteInput,
@@ -98,13 +94,16 @@ export { McpGateway } from "./gateway.js";
 export type { GatewayOptions, GatewayStatus } from "./gateway.js";
 export { IntegrationHub, defaultHub } from "./hub.js";
 export type { HubApp, HubSearchOptions } from "./hub.js";
-export {
-  AuthManager,
-  SecretVault,
-  defaultAuth,
-  OAUTH_PRESETS,
-} from "./auth.js";
+export { AuthManager, SecretVault, defaultAuth, OAUTH_PRESETS } from "./auth.js";
 export type { OAuthAppConfig, TokenSet } from "./auth.js";
+export {
+  isolateServerEnv,
+  enforceApprovalPolicy,
+  effectiveToolPolicy,
+  redactSecrets,
+} from "./security.js";
+export { OAuthStateStore } from "./oauth-state.js";
+export { dataDir, defaultPath } from "./persist.js";
 
 export interface SessionOptions {
   apps?: string[];
@@ -113,9 +112,11 @@ export interface SessionOptions {
   mcp?: boolean;
   gateway?: boolean | GatewayOptions;
   allowedTools?: string[];
+  /** Non-secret process env only (PATH, etc.) — never put API keys here if using accounts */
   env?: Record<string, string>;
   connect?: boolean;
   accountIds?: Record<string, string>;
+  /** Can only tighten catalog policy, never loosen always/risky → never */
   approvalPolicy?: ApprovalPolicy;
   waitForApproval?: boolean;
   approvalTimeoutMs?: number;
@@ -167,11 +168,7 @@ export class OmniMCP {
   private hub: IntegrationHub;
   private liveBySession = new Map<
     string,
-    {
-      connected: ConnectedServer[];
-      router: ToolRouter;
-      gateway?: McpGateway;
-    }
+    { connected: ConnectedServer[]; router: ToolRouter; gateway?: McpGateway }
   >();
 
   constructor(options: OmniMCPOptions = {}) {
@@ -181,8 +178,7 @@ export class OmniMCP {
     this.sessions = options.sessions ?? defaultSessionStore;
     this.connector = options.connector ?? defaultConnector;
     this.auth =
-      options.auth ??
-      new AuthManager({ accounts: this.accounts });
+      options.auth ?? new AuthManager({ accounts: this.accounts });
     this.hub = options.hub ?? defaultHub;
   }
 
@@ -194,7 +190,6 @@ export class OmniMCP {
     return listIntegrations();
   }
 
-  /** Integration Hub search */
   searchHub(opts?: Parameters<IntegrationHub["list"]>[0]) {
     return this.hub.list({
       ...opts,
@@ -218,7 +213,6 @@ export class OmniMCP {
     return this.accounts.link(input);
   }
 
-  /** Prefer this for vault-backed API keys */
   linkApiKey(input: {
     userId: string;
     provider: string;
@@ -264,27 +258,8 @@ export class OmniMCP {
 
     const resolved = resolveApps(appIds);
     if (resolved.unknown.length) {
-      console.warn(
-        `[OmniMCP] Unknown app ids: ${resolved.unknown.join(", ")}`,
-      );
+      console.warn(`[OmniMCP] Unknown app ids: ${resolved.unknown.join(", ")}`);
     }
-
-    const fromAccounts: Record<string, string> = {};
-    for (const app of resolved.apps) {
-      for (const req of app.accountRequirements ?? []) {
-        const accountId = options.accountIds?.[req.provider];
-        Object.assign(
-          fromAccounts,
-          this.accounts.envForProvider(userId, req.provider, accountId),
-        );
-      }
-    }
-
-    const sessionEnv = {
-      ...this.options.env,
-      ...fromAccounts,
-      ...options.env,
-    };
 
     const connectorConfigs =
       options.includeConnectors !== false ? this.connector.configs() : [];
@@ -295,12 +270,30 @@ export class OmniMCP {
       ...connectorConfigs,
       ...(options.servers ?? []),
     ]) {
-      byName.set(s.name, {
-        ...s,
-        env: { ...s.env, ...sessionEnv },
-      });
+      byName.set(s.name, { ...s });
     }
-    const serverConfigs = [...byName.values()];
+
+    // Per-server credential isolation (no cross-provider secret leak)
+    let serverConfigs = isolateServerEnv({
+      userId,
+      accounts: this.accounts,
+      apps: resolved.apps,
+      accountIds: options.accountIds,
+      safeEnv: { ...this.options.env, ...options.env },
+      baseServers: [...byName.values()],
+    });
+
+    // Connectors without catalog app still get safeEnv only
+    serverConfigs = serverConfigs.map((s) => {
+      const hasApp = resolved.apps.some(
+        (a) => a.id === s.name || a.server?.name === s.name,
+      );
+      if (hasApp) return s;
+      return {
+        ...s,
+        env: { ...this.options.env, ...options.env, ...s.env },
+      };
+    });
 
     let catalogTools = resolved.tools;
     if (options.allowedTools?.length) {
@@ -328,7 +321,14 @@ export class OmniMCP {
     if (options.gateway && connected.length) {
       const gwOpts =
         typeof options.gateway === "object" ? options.gateway : {};
-      gateway = new McpGateway(gwOpts);
+      gateway = new McpGateway({
+        ...gwOpts,
+        approvals: this.approvals,
+        sessionId,
+        userId,
+        allowedTools: options.allowedTools ?? gwOpts.allowedTools,
+        defaultApprovalPolicy: options.approvalPolicy ?? "risky",
+      });
       gateway.attach(connected);
       gatewayUrl = await gateway.start();
     }
@@ -338,7 +338,7 @@ export class OmniMCP {
       sessionId,
       userId,
       apps: resolved.apps.map((a) => a.id),
-      servers: serverConfigs.map(({ env: _e, ...rest }) => rest),
+      servers: serverConfigs,
       routes: router.toRecord(),
       createdAt: now,
       updatedAt: now,
@@ -440,11 +440,21 @@ export class OmniMCP {
       },
 
       approve(requestId: string, note?: string) {
-        return approvals.decide({ requestId, approved: true, note });
+        return approvals.decide({
+          requestId,
+          approved: true,
+          note,
+          userId,
+        });
       },
 
       deny(requestId: string, note?: string) {
-        return approvals.decide({ requestId, approved: false, note });
+        return approvals.decide({
+          requestId,
+          approved: false,
+          note,
+          userId,
+        });
       },
 
       async execute(toolName: string, args: Record<string, unknown> = {}) {
@@ -491,8 +501,11 @@ export class OmniMCP {
           (t) => t.name === bare || t.name === toolName,
         );
         const app = resolved.apps.find((a) => a.id === catalogTool?.appId);
-        const policy =
-          options.approvalPolicy ?? policyForTool(catalogTool, app);
+        const policy = effectiveToolPolicy(
+          catalogTool,
+          app,
+          options.approvalPolicy,
+        );
         const gate = needsApproval(policy, bare);
 
         if (gate.required) {
@@ -511,9 +524,7 @@ export class OmniMCP {
             options.approvalTimeoutMs ?? 120_000,
           );
           if (!ok) {
-            throw new Error(
-              `Tool "${bare}" denied or timed out (${req.id})`,
-            );
+            throw new Error(`Tool "${bare}" denied or timed out (${req.id})`);
           }
         }
 
@@ -528,7 +539,8 @@ export class OmniMCP {
           catalogTool?.appId ??
           (cachedLive ?? []).find((t) => t.name === bare)?.serverName;
 
-        return callLiveTool(connected, bare, args, hint);
+        const result = await callLiveTool(connected, bare, args, hint);
+        return redactSecrets(result);
       },
 
       async close() {
@@ -543,7 +555,10 @@ export class OmniMCP {
 
     if (options.mcp || gatewayUrl) {
       session.mcp = {
-        url: gatewayUrl ?? `https://mcp.omnimcp.dev/session/${sessionId}`,
+        url:
+          gatewayUrl
+            ? `${gatewayUrl}/mcp`
+            : `https://mcp.omnimcp.dev/session/${sessionId}`,
       };
     }
 
