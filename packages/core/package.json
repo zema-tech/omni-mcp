@@ -1,7 +1,7 @@
 {
   "name": "@omnimcp/core",
-  "version": "0.4.0",
-  "description": "OmniMCP core — sessions, gateway, connector, hub, auth, approvals",
+  "version": "0.5.0",
+  "description": "OmniMCP core — secure sessions, MCP gateway, auth, hub",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -13,7 +13,8 @@
   },
   "scripts": {
     "build": "tsc",
-    "dev": "tsc --watch"
+    "dev": "tsc --watch",
+    "test": "node --import tsx --test src/__tests__/*.test.ts"
   },
   "files": ["dist", "src"],
   "dependencies": {
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "tsx": "^4.20.3",
     "typescript": "^5.7.2"
   },
   "license": "MIT",

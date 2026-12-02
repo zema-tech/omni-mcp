@@ -1,33 +1,50 @@
 /**
- * MCP Gateway — one HTTP endpoint that multiplexes many MCP servers.
- *
- * Clients speak MCP over SSE/HTTP to the gateway; the gateway routes
- * tools/list and tools/call to the underlying connected servers.
+ * MCP Gateway — HTTP JSON-RPC (MCP-shaped) + REST helpers.
+ * Auth required when apiKey set; optional allowedTools / user scopes.
  */
 
-import { createServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+  type Server,
+} from "node:http";
 import type { ConnectedServer, LiveTool } from "./transport.js";
 import { listLiveTools, callLiveTool } from "./transport.js";
 import { ToolRouter } from "./router.js";
+import { redactSecrets } from "./security.js";
+import type { ApprovalQueue } from "./approvals.js";
+import { needsApproval, ApprovalRequiredError } from "./approvals.js";
+import type { ApprovalPolicy } from "./approvals.js";
 
 export interface GatewayOptions {
   host?: string;
   port?: number;
-  /** Path for health check */
   healthPath?: string;
-  /** Path for JSON tools API */
   toolsPath?: string;
-  /** Path for JSON execute API */
   executePath?: string;
-  /** Optional bearer token */
+  /** MCP JSON-RPC endpoint */
+  mcpPath?: string;
+  /** Required in production — empty allows open access (dev only) */
   apiKey?: string;
+  /** If true, refuse apiKey is non-empty on start */
+  requireAuth?: boolean;
+  /** Optional tool allowlist for this gateway instance */
+  allowedTools?: string[];
+  /** Hook approvals for tools/call when set */
+  approvals?: ApprovalQueue;
+  sessionId?: string;
+  userId?: string;
+  defaultApprovalPolicy?: ApprovalPolicy;
 }
 
 export interface GatewayStatus {
   running: boolean;
   url?: string;
+  mcpUrl?: string;
   servers: string[];
   toolCount: number;
+  authRequired: boolean;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -40,7 +57,7 @@ function readBody(req: IncomingMessage): Promise<string> {
 }
 
 function json(res: ServerResponse, status: number, body: unknown) {
-  const data = JSON.stringify(body, null, 2);
+  const data = JSON.stringify(redactSecrets(body));
   res.writeHead(status, {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
@@ -48,12 +65,32 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.end(data);
 }
 
+function rpcResult(id: unknown, result: unknown) {
+  return { jsonrpc: "2.0", id: id ?? null, result };
+}
+
+function rpcError(id: unknown, code: number, message: string) {
+  return { jsonrpc: "2.0", id: id ?? null, error: { code, message } };
+}
+
 export class McpGateway {
   private servers: ConnectedServer[] = [];
   private router = new ToolRouter();
   private tools: LiveTool[] = [];
   private http?: Server;
-  private opts: Required<GatewayOptions>;
+  private opts: Required<
+    Pick<
+      GatewayOptions,
+      | "host"
+      | "port"
+      | "healthPath"
+      | "toolsPath"
+      | "executePath"
+      | "mcpPath"
+      | "apiKey"
+      | "requireAuth"
+    >
+  > & GatewayOptions;
   private baseUrl?: string;
 
   constructor(opts: GatewayOptions = {}) {
@@ -63,7 +100,14 @@ export class McpGateway {
       healthPath: opts.healthPath ?? "/health",
       toolsPath: opts.toolsPath ?? "/tools",
       executePath: opts.executePath ?? "/execute",
-      apiKey: opts.apiKey ?? "",
+      mcpPath: opts.mcpPath ?? "/mcp",
+      apiKey: opts.apiKey ?? process.env.OMNIMCP_GATEWAY_KEY ?? "",
+      requireAuth: opts.requireAuth ?? false,
+      allowedTools: opts.allowedTools,
+      approvals: opts.approvals,
+      sessionId: opts.sessionId,
+      userId: opts.userId,
+      defaultApprovalPolicy: opts.defaultApprovalPolicy ?? "risky",
     };
   }
 
@@ -73,7 +117,14 @@ export class McpGateway {
   }
 
   async refresh(): Promise<LiveTool[]> {
-    this.tools = await listLiveTools(this.servers);
+    let tools = await listLiveTools(this.servers);
+    if (this.opts.allowedTools?.length) {
+      const allow = new Set(this.opts.allowedTools);
+      tools = tools.filter(
+        (t) => allow.has(t.name) || allow.has(`${t.serverName}__${t.name}`),
+      );
+    }
+    this.tools = tools;
     this.router.rebuild(this.tools);
     return this.tools;
   }
@@ -82,31 +133,156 @@ export class McpGateway {
     return {
       running: !!this.http?.listening,
       url: this.baseUrl,
+      mcpUrl: this.baseUrl ? `${this.baseUrl}${this.opts.mcpPath}` : undefined,
       servers: this.servers.map((s) => s.name),
       toolCount: this.tools.length,
+      authRequired: !!this.opts.apiKey,
     };
   }
 
   private auth(req: IncomingMessage): boolean {
-    if (!this.opts.apiKey) return true;
+    if (!this.opts.apiKey) return !this.opts.requireAuth;
     const h = req.headers.authorization ?? "";
-    const key = h.startsWith("Bearer ") ? h.slice(7) : (req.headers["x-api-key"] as string);
+    const key = h.startsWith("Bearer ")
+      ? h.slice(7)
+      : (req.headers["x-api-key"] as string | undefined);
     return key === this.opts.apiKey;
+  }
+
+  private toolAllowed(name: string): boolean {
+    if (!this.opts.allowedTools?.length) return true;
+    const allow = new Set(this.opts.allowedTools);
+    if (allow.has(name)) return true;
+    const bare = name.includes("__") ? name.split("__").slice(1).join("__") : name;
+    return allow.has(bare);
+  }
+
+  private async executeTool(
+    toolName: string,
+    args: Record<string, unknown>,
+  ): Promise<unknown> {
+    if (!this.toolAllowed(toolName)) {
+      throw new Error(`Tool "${toolName}" not authorized on this gateway`);
+    }
+    const bare = toolName.includes("__")
+      ? toolName.slice(toolName.indexOf("__") + 2)
+      : toolName;
+
+    const policy = this.opts.defaultApprovalPolicy ?? "risky";
+    const gate = needsApproval(policy, bare);
+    if (gate.required && this.opts.approvals && this.opts.userId) {
+      const req = this.opts.approvals.create({
+        sessionId: this.opts.sessionId ?? "gateway",
+        userId: this.opts.userId,
+        toolName: bare,
+        args,
+        policy,
+        reason: gate.reason,
+      });
+      const ok = await this.opts.approvals.waitForDecision(req.id, 120_000);
+      if (!ok) throw new Error(`Tool "${bare}" denied or approval timed out`);
+    } else if (gate.required && !this.opts.approvals) {
+      // Cannot silently skip always/risky without an approval channel
+      throw new ApprovalRequiredError({
+        id: "gw_no_queue",
+        sessionId: this.opts.sessionId ?? "gateway",
+        userId: this.opts.userId ?? "anonymous",
+        toolName: bare,
+        args,
+        policy,
+        reason: gate.reason + "; gateway has no approval queue",
+        status: "pending",
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    const hint = this.router.resolve(toolName);
+    return callLiveTool(this.servers, bare, args, hint);
+  }
+
+  private async handleMcpRpc(msg: {
+    jsonrpc?: string;
+    id?: unknown;
+    method?: string;
+    params?: Record<string, unknown>;
+  }) {
+    const id = msg.id;
+    const method = msg.method;
+    if (!method) return rpcError(id, -32600, "Invalid Request");
+
+    switch (method) {
+      case "initialize":
+        return rpcResult(id, {
+          protocolVersion: "2024-11-05",
+          capabilities: { tools: {} },
+          serverInfo: { name: "omnimcp-gateway", version: "0.5.0" },
+        });
+      case "notifications/initialized":
+        return null;
+      case "ping":
+        return rpcResult(id, {});
+      case "tools/list": {
+        await this.refresh();
+        return rpcResult(id, {
+          tools: this.tools.map((t) => ({
+            name: `${t.serverName}__${t.name}`,
+            description: t.description ?? t.name,
+            inputSchema: t.inputSchema ?? { type: "object", properties: {} },
+          })),
+        });
+      }
+      case "tools/call": {
+        const params = msg.params ?? {};
+        const name = String(params.name ?? "");
+        const args = (params.arguments ?? {}) as Record<string, unknown>;
+        if (!name) return rpcError(id, -32602, "name required");
+        try {
+          const result = await this.executeTool(name, args);
+          return rpcResult(id, {
+            content: [
+              {
+                type: "text",
+                text:
+                  typeof result === "string"
+                    ? result
+                    : JSON.stringify(redactSecrets(result), null, 2),
+              },
+            ],
+          });
+        } catch (e) {
+          return rpcError(
+            id,
+            -32000,
+            e instanceof Error ? e.message : String(e),
+          );
+        }
+      }
+      default:
+        return rpcError(id, -32601, `Method not found: ${method}`);
+    }
   }
 
   async start(): Promise<string> {
     if (this.http?.listening) return this.baseUrl!;
 
+    if (this.opts.requireAuth && !this.opts.apiKey) {
+      throw new Error("Gateway requireAuth=true but apiKey is empty");
+    }
+
     await this.refresh();
 
     this.http = createServer(async (req, res) => {
-      const url = new URL(req.url ?? "/", `http://${this.opts.host}:${this.opts.port}`);
+      const url = new URL(
+        req.url ?? "/",
+        `http://${this.opts.host}:${this.opts.port}`,
+      );
 
       if (req.method === "OPTIONS") {
         res.writeHead(204, {
           "Access-Control-Allow-Origin": "*",
           "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Api-Key",
+          "Access-Control-Allow-Headers":
+            "Content-Type, Authorization, X-Api-Key",
         });
         res.end();
         return;
@@ -151,19 +327,37 @@ export class McpGateway {
             json(res, 400, { error: "tool or name required" });
             return;
           }
-          const args = body.arguments ?? body.args ?? {};
-          const hint = this.router.resolve(toolName);
-          // strip namespace for actual MCP call
-          const bare = toolName.includes("__")
-            ? toolName.slice(toolName.indexOf("__") + 2)
-            : toolName;
-          const result = await callLiveTool(
-            this.servers,
-            bare,
-            args,
-            hint,
+          const result = await this.executeTool(
+            toolName,
+            body.arguments ?? body.args ?? {},
           );
-          json(res, 200, { ok: true, result });
+          json(res, 200, { ok: true, result: redactSecrets(result) });
+          return;
+        }
+
+        if (req.method === "POST" && url.pathname === this.opts.mcpPath) {
+          const raw = await readBody(req);
+          const parsed = JSON.parse(raw || "{}") as
+            | { jsonrpc?: string; id?: unknown; method?: string; params?: Record<string, unknown> }
+            | Array<{ jsonrpc?: string; id?: unknown; method?: string; params?: Record<string, unknown> }>;
+
+          if (Array.isArray(parsed)) {
+            const results = [];
+            for (const m of parsed) {
+              const r = await this.handleMcpRpc(m);
+              if (r !== null) results.push(r);
+            }
+            json(res, 200, results);
+            return;
+          }
+
+          const r = await this.handleMcpRpc(parsed);
+          if (r === null) {
+            res.writeHead(204);
+            res.end();
+            return;
+          }
+          json(res, 200, r);
           return;
         }
 
@@ -173,6 +367,7 @@ export class McpGateway {
             this.opts.healthPath,
             this.opts.toolsPath,
             this.opts.executePath,
+            this.opts.mcpPath,
           ],
         });
       } catch (e) {
@@ -188,7 +383,9 @@ export class McpGateway {
     });
 
     this.baseUrl = `http://${this.opts.host}:${this.opts.port}`;
-    console.log(`[OmniMCP Gateway] listening on ${this.baseUrl}`);
+    console.log(
+      `[OmniMCP Gateway] ${this.baseUrl}  mcp=${this.opts.mcpPath} auth=${!!this.opts.apiKey}`,
+    );
     return this.baseUrl;
   }
 

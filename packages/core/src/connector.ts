@@ -1,6 +1,5 @@
 /**
- * Universal Connector — register local (stdio) and remote (SSE/URL) MCP servers
- * at runtime, independent of the built-in catalog.
+ * Universal Connector — local/remote MCP registration with optional persistence.
  */
 
 import type { MCPServerConfig } from "./types.js";
@@ -10,6 +9,7 @@ import {
   listLiveTools,
   type LiveTool,
 } from "./transport.js";
+import { defaultPath, readJsonFile, writeJsonFile } from "./persist.js";
 
 export interface RegisteredConnector {
   id: string;
@@ -35,13 +35,63 @@ export interface RegisterRemoteInput {
   transport?: "sse" | "websocket";
 }
 
+interface StoredConnector {
+  id: string;
+  config: MCPServerConfig;
+  source: RegisteredConnector["source"];
+  registeredAt: string;
+}
+
 export class UniversalConnector {
   private registry = new Map<string, RegisteredConnector>();
+  private filePath?: string;
+
+  constructor(opts?: { filePath?: string | false }) {
+    if (opts?.filePath === false) {
+      this.filePath = undefined;
+    } else {
+      this.filePath =
+        opts?.filePath ??
+        process.env.OMNIMCP_CONNECTORS_PATH ??
+        defaultPath("connectors.json");
+      this.load();
+    }
+  }
+
+  private load() {
+    if (!this.filePath) return;
+    const rows = readJsonFile<StoredConnector[]>(this.filePath, []);
+    for (const r of rows) {
+      this.registry.set(r.id, {
+        id: r.id,
+        config: r.config,
+        source: r.source,
+        registeredAt: r.registeredAt,
+      });
+    }
+  }
+
+  private persist() {
+    if (!this.filePath) return;
+    const rows: StoredConnector[] = [...this.registry.values()].map((c) => ({
+      id: c.id,
+      config: {
+        name: c.config.name,
+        command: c.config.command,
+        args: c.config.args,
+        url: c.config.url,
+        transport: c.config.transport,
+        // do not persist env secrets in plain connectors file
+      },
+      source: c.source,
+      registeredAt: c.registeredAt,
+    }));
+    writeJsonFile(this.filePath, rows);
+  }
 
   list(): RegisteredConnector[] {
     return [...this.registry.values()].map((c) => ({
       ...c,
-      // don't leak live client
       connected: c.connected
         ? ({ name: c.connected.name } as ConnectedServer)
         : undefined,
@@ -52,8 +102,10 @@ export class UniversalConnector {
     return this.registry.get(id);
   }
 
-  /** Register without connecting yet */
-  register(config: MCPServerConfig, source: RegisteredConnector["source"] = "local"): RegisteredConnector {
+  register(
+    config: MCPServerConfig,
+    source: RegisteredConnector["source"] = "local",
+  ): RegisteredConnector {
     if (!config.name) throw new Error("Connector name is required");
     if (!config.command && !config.url) {
       throw new Error(`Connector "${config.name}" needs command or url`);
@@ -65,6 +117,7 @@ export class UniversalConnector {
       registeredAt: new Date().toISOString(),
     };
     this.registry.set(config.name, entry);
+    this.persist();
     return entry;
   }
 
@@ -98,6 +151,7 @@ export class UniversalConnector {
     if (!c) return false;
     void c.connected?.close();
     this.registry.delete(id);
+    this.persist();
     return true;
   }
 
@@ -149,7 +203,6 @@ export class UniversalConnector {
     );
   }
 
-  /** Config snapshots for session create */
   configs(): MCPServerConfig[] {
     return [...this.registry.values()].map((c) => ({ ...c.config }));
   }
