@@ -1,38 +1,18 @@
 {
   "name": "omni-mcp",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "Open-source Composio alternative — unified MCP layer + custom MCP servers",
+  "description": "Open-source Composio alternative — secure MCP gateway + integrations",
   "scripts": {
-    "extract-toolkits": "bash scripts/extract-toolkits.sh",
     "build": "pnpm -r --filter @omnimcp/core --filter @omnimcp/cli --filter @omnimcp/openai-agents --filter @omnimcp/anthropic --filter @omnimcp/generic --filter @omnimcp/server-e2b-sandbox run build",
     "build:core": "pnpm --filter @omnimcp/core run build",
     "build:cli": "pnpm --filter @omnimcp/cli run build",
     "build:providers": "pnpm --filter @omnimcp/openai-agents --filter @omnimcp/anthropic --filter @omnimcp/generic run build",
-    "build:e2b": "pnpm --filter @omnimcp/server-e2b-sandbox run build",
-    "dev:core": "pnpm --filter @omnimcp/core run dev",
-    "test": "echo 'No tests yet'"
+    "test": "pnpm --filter @omnimcp/core run test",
+    "test:core": "pnpm --filter @omnimcp/core run test"
   },
-  "keywords": [
-    "mcp",
-    "model-context-protocol",
-    "composio",
-    "ai-agents",
-    "tools",
-    "llm",
-    "openai",
-    "anthropic",
-    "e2b",
-    "termux"
-  ],
   "author": "zema-tech",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/zema-tech/omni-mcp.git"
-  },
-  "engines": {
-    "node": ">=18"
-  },
-  "packageManager": "pnpm@9.0.0"
+  "packageManager": "pnpm@9.0.0",
+  "engines": { "node": ">=18" }
 }

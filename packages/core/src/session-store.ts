@@ -1,19 +1,13 @@
-/**
- * Session store — durable session metadata for reliable create / use / close.
- * In-memory by default; optional JSON file path for process restarts.
- */
+/** Session store — durable metadata under ~/.omnimcp by default. */
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
 import type { MCPServerConfig } from "./types.js";
+import { defaultPath, readJsonFile, writeJsonFile } from "./persist.js";
 
 export interface SessionRecord {
   sessionId: string;
   userId: string;
   apps: string[];
-  /** Snapshot of server configs used at create time */
   servers: MCPServerConfig[];
-  /** toolName → serverName for stable routing */
   routes: Record<string, string>;
   createdAt: string;
   updatedAt: string;
@@ -25,32 +19,30 @@ export class SessionStore {
   private byId = new Map<string, SessionRecord>();
   private filePath?: string;
 
-  constructor(opts?: { filePath?: string }) {
-    this.filePath = opts?.filePath;
-    if (this.filePath && existsSync(this.filePath)) {
-      try {
-        const raw = JSON.parse(readFileSync(this.filePath, "utf8")) as SessionRecord[];
-        for (const r of raw) {
-          if (!r.closedAt) this.byId.set(r.sessionId, r);
-        }
-      } catch {
-        /* ignore corrupt store */
+  constructor(opts?: { filePath?: string | false }) {
+    if (opts?.filePath === false) {
+      this.filePath = undefined;
+    } else {
+      this.filePath =
+        typeof opts?.filePath === "string"
+          ? opts.filePath
+          : process.env.OMNIMCP_SESSIONS_PATH ?? defaultPath("sessions.json");
+      const rows = readJsonFile<SessionRecord[]>(this.filePath, []);
+      for (const r of rows) {
+        if (!r.closedAt) this.byId.set(r.sessionId, r);
       }
     }
   }
 
   private persist() {
     if (!this.filePath) return;
-    mkdirSync(dirname(this.filePath), { recursive: true });
-    writeFileSync(
-      this.filePath,
-      JSON.stringify([...this.byId.values()], null, 2),
-      "utf8",
-    );
+    writeJsonFile(this.filePath, [...this.byId.values()]);
   }
 
   save(record: SessionRecord): void {
-    this.byId.set(record.sessionId, record);
+    // never persist env secrets in session snapshot
+    const servers = record.servers.map(({ env: _e, ...rest }) => rest);
+    this.byId.set(record.sessionId, { ...record, servers });
     this.persist();
   }
 

@@ -1,9 +1,6 @@
 /**
- * Authentication — API keys, OAuth client config, encrypted secret vault.
- * Roadmap item 5.
- *
- * Secrets are encrypted at rest with AES-256-GCM when OMNIMCP_VAULT_KEY is set
- * (32-byte key, base64 or hex). Without a key, secrets stay in-memory only.
+ * Authentication — API keys, OAuth (state/CSRF, code exchange, refresh, revoke),
+ * encrypted secret vault.
  */
 
 import {
@@ -11,16 +8,12 @@ import {
   createDecipheriv,
   randomBytes,
   scryptSync,
-  createHash,
 } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import {
-  AccountStore,
-  type LinkAccountInput,
-  type AccountInfo,
-  type AuthMethod,
-} from "./accounts.js";
+import { AccountStore, type AccountInfo } from "./accounts.js";
+import { OAuthStateStore } from "./oauth-state.js";
+import { defaultPath } from "./persist.js";
 
 export interface OAuthAppConfig {
   provider: string;
@@ -30,6 +23,7 @@ export interface OAuthAppConfig {
   tokenUrl: string;
   scopes: string[];
   redirectUri?: string;
+  revokeUrl?: string;
 }
 
 export interface TokenSet {
@@ -40,7 +34,6 @@ export interface TokenSet {
   scope?: string;
 }
 
-/** Built-in OAuth endpoint templates (fill client id/secret at runtime) */
 export const OAUTH_PRESETS: Record<
   string,
   Omit<OAuthAppConfig, "clientId" | "clientSecret">
@@ -49,6 +42,7 @@ export const OAUTH_PRESETS: Record<
     provider: "google",
     authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
     tokenUrl: "https://oauth2.googleapis.com/token",
+    revokeUrl: "https://oauth2.googleapis.com/revoke",
     scopes: [
       "https://www.googleapis.com/auth/gmail.modify",
       "https://www.googleapis.com/auth/drive",
@@ -81,7 +75,7 @@ function parseVaultKey(raw: string): Buffer {
     const b = Buffer.from(raw, "base64");
     if (b.length === 32) return b;
   } catch {
-    /* fall through */
+    /* */
   }
   return deriveKey(raw);
 }
@@ -89,13 +83,15 @@ function parseVaultKey(raw: string): Buffer {
 export class SecretVault {
   private key: Buffer | null;
   private filePath?: string;
-  /** id → encrypted blob or plaintext map */
   private data = new Map<string, string>();
 
   constructor(opts?: { key?: string; filePath?: string }) {
     const keySrc = opts?.key ?? process.env.OMNIMCP_VAULT_KEY;
     this.key = keySrc ? parseVaultKey(keySrc) : null;
-    this.filePath = opts?.filePath ?? process.env.OMNIMCP_VAULT_PATH;
+    this.filePath =
+      opts?.filePath ??
+      process.env.OMNIMCP_VAULT_PATH ??
+      defaultPath("vault.json");
     this.load();
   }
 
@@ -112,28 +108,23 @@ export class SecretVault {
       >;
       for (const [k, v] of Object.entries(raw)) this.data.set(k, v);
     } catch {
-      /* ignore */
+      /* */
     }
   }
 
   private persist() {
     if (!this.filePath) return;
-    mkdirSync(dirname(this.filePath), { recursive: true });
+    mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 });
     const obj: Record<string, string> = {};
     for (const [k, v] of this.data) obj[k] = v;
-    writeFileSync(this.filePath, JSON.stringify(obj, null, 2), {
-      mode: 0o600,
-    });
+    writeFileSync(this.filePath, JSON.stringify(obj, null, 2), { mode: 0o600 });
   }
 
   private encrypt(plain: string): string {
     if (!this.key) return plain;
     const iv = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", this.key, iv);
-    const enc = Buffer.concat([
-      cipher.update(plain, "utf8"),
-      cipher.final(),
-    ]);
+    const enc = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
     const tag = cipher.getAuthTag();
     return `v1:${iv.toString("base64")}:${tag.toString("base64")}:${enc.toString("base64")}`;
   }
@@ -175,21 +166,36 @@ export class SecretVault {
   }
 }
 
-/**
- * Auth manager: links accounts through the AccountStore and optionally
- * mirrors secrets into the encrypted vault.
- */
+function parseTokenResponse(data: Record<string, unknown>): TokenSet {
+  // Slack oauth.v2 nests access_token sometimes at top level still
+  const access =
+    data.access_token ??
+    (data.authed_user as { access_token?: string } | undefined)?.access_token;
+  return {
+    accessToken: String(access ?? ""),
+    refreshToken: data.refresh_token ? String(data.refresh_token) : undefined,
+    expiresAt: data.expires_in
+      ? Date.now() + Number(data.expires_in) * 1000
+      : undefined,
+    tokenType: data.token_type ? String(data.token_type) : "Bearer",
+    scope: data.scope ? String(data.scope) : undefined,
+  };
+}
+
 export class AuthManager {
   private accounts: AccountStore;
   private vault: SecretVault;
   private oauthConfigs = new Map<string, OAuthAppConfig>();
+  private stateStore: OAuthStateStore;
 
   constructor(opts?: {
     accounts?: AccountStore;
     vault?: SecretVault;
+    stateStore?: OAuthStateStore;
   }) {
     this.accounts = opts?.accounts ?? new AccountStore();
     this.vault = opts?.vault ?? new SecretVault();
+    this.stateStore = opts?.stateStore ?? new OAuthStateStore();
   }
 
   get accountStore(): AccountStore {
@@ -200,7 +206,6 @@ export class AuthManager {
     return this.vault;
   }
 
-  /** Register OAuth app credentials for a provider */
   configureOAuth(config: OAuthAppConfig): void {
     this.oauthConfigs.set(config.provider, config);
   }
@@ -226,35 +231,47 @@ export class AuthManager {
     return this.oauthConfigs.get(provider);
   }
 
-  /** Build authorize URL for browser redirect */
-  buildAuthorizeUrl(
+  /** Start OAuth: persist CSRF state bound to userId */
+  beginOAuth(
     provider: string,
-    state?: string,
+    userId: string,
   ): { url: string; state: string } {
     const cfg = this.oauthConfigs.get(provider);
     if (!cfg) throw new Error(`OAuth not configured for "${provider}"`);
-    const st =
-      state ??
-      createHash("sha256").update(randomBytes(32)).digest("hex").slice(0, 24);
+    const pending = this.stateStore.create({ provider, userId });
     const u = new URL(cfg.authorizeUrl);
     u.searchParams.set("client_id", cfg.clientId);
     u.searchParams.set("redirect_uri", cfg.redirectUri ?? "");
     u.searchParams.set("response_type", "code");
     u.searchParams.set("scope", cfg.scopes.join(" "));
-    u.searchParams.set("state", st);
+    u.searchParams.set("state", pending.state);
     u.searchParams.set("access_type", "offline");
     u.searchParams.set("prompt", "consent");
-    return { url: u.toString(), state: st };
+    return { url: u.toString(), state: pending.state };
   }
 
-  /** Exchange authorization code for tokens */
-  async exchangeCode(
+  /** @deprecated use beginOAuth(provider, userId) */
+  buildAuthorizeUrl(
     provider: string,
-    code: string,
-  ): Promise<TokenSet> {
+    state?: string,
+  ): { url: string; state: string } {
+    if (state) {
+      const cfg = this.oauthConfigs.get(provider);
+      if (!cfg) throw new Error(`OAuth not configured for "${provider}"`);
+      const u = new URL(cfg.authorizeUrl);
+      u.searchParams.set("client_id", cfg.clientId);
+      u.searchParams.set("redirect_uri", cfg.redirectUri ?? "");
+      u.searchParams.set("response_type", "code");
+      u.searchParams.set("scope", cfg.scopes.join(" "));
+      u.searchParams.set("state", state);
+      return { url: u.toString(), state };
+    }
+    return this.beginOAuth(provider, "anonymous");
+  }
+
+  async exchangeCode(provider: string, code: string): Promise<TokenSet> {
     const cfg = this.oauthConfigs.get(provider);
     if (!cfg) throw new Error(`OAuth not configured for "${provider}"`);
-
     const body = new URLSearchParams({
       client_id: cfg.clientId,
       client_secret: cfg.clientSecret,
@@ -262,7 +279,6 @@ export class AuthManager {
       grant_type: "authorization_code",
       redirect_uri: cfg.redirectUri ?? "",
     });
-
     const res = await fetch(cfg.tokenUrl, {
       method: "POST",
       headers: {
@@ -272,25 +288,122 @@ export class AuthManager {
       body,
     });
     const data = (await res.json()) as Record<string, unknown>;
-    if (!res.ok) {
-      throw new Error(
-        `Token exchange failed: ${JSON.stringify(data)}`,
-      );
-    }
-    return {
-      accessToken: String(data.access_token ?? ""),
-      refreshToken: data.refresh_token
-        ? String(data.refresh_token)
-        : undefined,
-      expiresAt: data.expires_in
-        ? Date.now() + Number(data.expires_in) * 1000
-        : undefined,
-      tokenType: data.token_type ? String(data.token_type) : "Bearer",
-      scope: data.scope ? String(data.scope) : undefined,
-    };
+    if (!res.ok) throw new Error(`Token exchange failed: ${JSON.stringify(data)}`);
+    return parseTokenResponse(data);
   }
 
-  /** Link API key account + vault mirror */
+  /**
+   * Complete OAuth: validate state → exchange code → link account for state.userId
+   */
+  async completeOAuth(input: {
+    state: string;
+    code: string;
+    label?: string;
+  }): Promise<{ account: AccountInfo; tokens: TokenSet; userId: string }> {
+    const pending = this.stateStore.take(input.state);
+    if (!pending) throw new Error("Invalid or expired OAuth state");
+    const tokens = await this.exchangeCode(pending.provider, input.code);
+    if (!tokens.accessToken) throw new Error("No access_token in response");
+    const account = this.linkOAuthTokens({
+      userId: pending.userId,
+      provider: pending.provider,
+      tokens,
+      label: input.label,
+    });
+    return { account, tokens, userId: pending.userId };
+  }
+
+  async refreshAccessToken(
+    provider: string,
+    refreshToken: string,
+  ): Promise<TokenSet> {
+    const cfg = this.oauthConfigs.get(provider);
+    if (!cfg) throw new Error(`OAuth not configured for "${provider}"`);
+    const body = new URLSearchParams({
+      client_id: cfg.clientId,
+      client_secret: cfg.clientSecret,
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+    });
+    const res = await fetch(cfg.tokenUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
+      },
+      body,
+    });
+    const data = (await res.json()) as Record<string, unknown>;
+    if (!res.ok) throw new Error(`Refresh failed: ${JSON.stringify(data)}`);
+    const tokens = parseTokenResponse(data);
+    // keep old refresh if provider did not rotate
+    if (!tokens.refreshToken) tokens.refreshToken = refreshToken;
+    return tokens;
+  }
+
+  /** Refresh and update linked account secrets */
+  async refreshAccount(
+    userId: string,
+    accountId: string,
+  ): Promise<AccountInfo> {
+    const secrets = this.accounts.resolveSecrets(userId, accountId);
+    if (!secrets) throw new Error("Account not found");
+    const info = this.accounts.get(userId, accountId);
+    if (!info) throw new Error("Account not found");
+    const refresh =
+      secrets.REFRESH_TOKEN ??
+      secrets.GOOGLE_REFRESH_TOKEN ??
+      secrets.refresh_token;
+    if (!refresh) throw new Error("No refresh token on account");
+    const tokens = await this.refreshAccessToken(info.provider, refresh);
+    return this.linkOAuthTokens({
+      userId,
+      provider: info.provider,
+      tokens,
+      label: info.label,
+      // link creates new — update existing via accountId path
+    });
+  }
+
+  async revokeToken(provider: string, token: string): Promise<void> {
+    const cfg = this.oauthConfigs.get(provider);
+    const url =
+      cfg?.revokeUrl ??
+      (provider === "google"
+        ? "https://oauth2.googleapis.com/revoke"
+        : undefined);
+    if (!url) {
+      // best-effort local revoke only
+      return;
+    }
+    await fetch(`${url}?token=${encodeURIComponent(token)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+  }
+
+  /** Revoke remote token (if possible) + clear local account */
+  async revokeAccount(userId: string, accountId: string): Promise<boolean> {
+    const secrets = this.accounts.resolveSecrets(userId, accountId);
+    const info = this.accounts.get(userId, accountId);
+    if (secrets && info) {
+      const token =
+        secrets.ACCESS_TOKEN ??
+        secrets.GITHUB_TOKEN ??
+        secrets.GOOGLE_ACCESS_TOKEN ??
+        Object.values(secrets)[0];
+      if (token) {
+        try {
+          await this.revokeToken(info.provider, token);
+        } catch {
+          /* local revoke still proceeds */
+        }
+      }
+    }
+    this.vault.delete(accountId);
+    return this.accounts.revoke(userId, accountId);
+  }
+
   linkApiKey(input: {
     userId: string;
     provider: string;
@@ -308,13 +421,11 @@ export class AuthManager {
     return info;
   }
 
-  /** Link OAuth tokens as account secrets (env-style keys per provider) */
   linkOAuthTokens(input: {
     userId: string;
     provider: string;
     tokens: TokenSet;
     label?: string;
-    /** Map token fields → env keys expected by MCP servers */
     envMap?: Record<string, string>;
   }): AccountInfo {
     const defaults: Record<string, Record<string, string>> = {
@@ -325,9 +436,11 @@ export class AuthManager {
       github: { accessToken: "GITHUB_TOKEN" },
       slack: { accessToken: "SLACK_BOT_TOKEN" },
     };
-    const map = input.envMap ?? defaults[input.provider] ?? {
-      accessToken: `${input.provider.toUpperCase()}_TOKEN`,
-    };
+    const map =
+      input.envMap ??
+      defaults[input.provider] ?? {
+        accessToken: `${input.provider.toUpperCase()}_TOKEN`,
+      };
     const secrets: Record<string, string> = {};
     if (input.tokens.accessToken && map.accessToken) {
       secrets[map.accessToken] = input.tokens.accessToken;
@@ -335,7 +448,6 @@ export class AuthManager {
     if (input.tokens.refreshToken && map.refreshToken) {
       secrets[map.refreshToken] = input.tokens.refreshToken;
     }
-    // also keep generic keys
     secrets.ACCESS_TOKEN = input.tokens.accessToken;
     if (input.tokens.refreshToken) {
       secrets.REFRESH_TOKEN = input.tokens.refreshToken;
