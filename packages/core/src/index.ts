@@ -9,7 +9,10 @@ import {
   APP_CATALOG,
   resolveApps,
   policyForTool,
+  listIntegrations,
+  integrationSetup,
   type ToolDescriptor,
+  type AppDefinition,
 } from "./catalog.js";
 import {
   connectServers,
@@ -34,7 +37,13 @@ import {
 } from "./approvals.js";
 
 export type { AppDefinition, ToolDescriptor } from "./catalog.js";
-export { APP_CATALOG, resolveApps, policyForTool } from "./catalog.js";
+export {
+  APP_CATALOG,
+  resolveApps,
+  policyForTool,
+  listIntegrations,
+  integrationSetup,
+} from "./catalog.js";
 export type { ConnectedServer, LiveTool } from "./transport.js";
 export type {
   AccountInfo,
@@ -64,21 +73,9 @@ export interface SessionOptions {
   allowedTools?: string[];
   env?: Record<string, string>;
   connect?: boolean;
-  /**
-   * Map provider → accountId to use for this session.
-   * If omitted, newest account per provider for the user is used.
-   */
   accountIds?: Record<string, string>;
-  /**
-   * Global approval override for the session (overrides catalog per-tool).
-   */
   approvalPolicy?: ApprovalPolicy;
-  /**
-   * If true (default), execute() waits until approve/deny (or timeout).
-   * If false, throws ApprovalRequiredError with the pending request.
-   */
   waitForApproval?: boolean;
-  /** Approval wait timeout ms (default 120s) */
   approvalTimeoutMs?: number;
 }
 
@@ -110,17 +107,14 @@ export interface Session {
   liveTools(): Promise<LiveTool[]>;
   execute(toolName: string, args?: Record<string, unknown>): Promise<unknown>;
   searchTools(query: string): Promise<ToolDescriptor[]>;
-  /** List linked accounts for this user (no secrets) */
   listAccounts(provider?: string): AccountInfo[];
-  /** Link / update an account (secrets stay in store) */
-  linkAccount(
-    input: Omit<LinkAccountInput, "userId">,
-  ): AccountInfo;
+  linkAccount(input: Omit<LinkAccountInput, "userId">): AccountInfo;
   unlinkAccount(accountId: string): boolean;
-  /** Pending approval requests for this session */
   pendingApprovals(): ApprovalRequest[];
   approve(requestId: string, note?: string): ApprovalRequest;
   deny(requestId: string, note?: string): ApprovalRequest;
+  /** Setup info for each app in this session (credentials needed + tools) */
+  setup(): ReturnType<typeof integrationSetup>[];
   close(): Promise<void>;
   mcp?: { url: string };
 }
@@ -140,7 +134,16 @@ export class OmniMCP {
     return Object.keys(APP_CATALOG);
   }
 
-  /** Link account at client level (before create) */
+  /** All selectable integrations with metadata */
+  listIntegrations(): AppDefinition[] {
+    return listIntegrations();
+  }
+
+  /** Credential + tool checklist for one integration */
+  integrationSetup(appId: string) {
+    return integrationSetup(appId);
+  }
+
   linkAccount(input: LinkAccountInput): AccountInfo {
     return this.accounts.link(input);
   }
@@ -162,7 +165,6 @@ export class OmniMCP {
       );
     }
 
-    // Merge: process defaults → linked accounts → explicit session env
     const fromAccounts: Record<string, string> = {};
     for (const app of resolved.apps) {
       for (const req of app.accountRequirements ?? []) {
@@ -237,6 +239,10 @@ export class OmniMCP {
       servers: serverConfigs,
       connectionErrors,
 
+      setup() {
+        return appIds.map((id) => integrationSetup(id)).filter(Boolean);
+      },
+
       async tools() {
         if (connected.length) {
           const live = cachedLive ?? (await refreshLive());
@@ -296,12 +302,18 @@ export class OmniMCP {
         if (toolName === "search_tools") {
           return session.searchTools(String(args.query ?? args.q ?? ""));
         }
-        if (toolName === "list_apps") {
-          return resolved.apps.map((a) => ({
+        if (toolName === "list_apps" || toolName === "list_integrations") {
+          return listIntegrations().map((a) => ({
             id: a.id,
             name: a.name,
+            category: a.category,
             status: a.status,
+            description: a.description,
+            needsAuth: (a.accountRequirements?.length ?? 0) > 0,
           }));
+        }
+        if (toolName === "integration_setup") {
+          return integrationSetup(String(args.appId ?? args.app ?? ""));
         }
         if (toolName === "list_accounts") {
           return session.listAccounts(
@@ -329,7 +341,7 @@ export class OmniMCP {
             reason: gate.reason,
           });
           console.log(
-            `[OmniMCP] Approval required ${req.id} tool=${toolName} (${gate.reason})`,
+            `[OmniMCP] Approval required ${req.id} tool=${toolName}`,
           );
 
           if (!waitForApproval) {
@@ -350,7 +362,7 @@ export class OmniMCP {
         if (!connected.length) {
           throw new Error(
             `No MCP servers connected. Tool "${toolName}" is on "${catalogTool?.appId ?? "?"}". ` +
-              `Link accounts / set env and ensure connect: true.`,
+              `Link accounts and ensure connect: true.`,
           );
         }
 

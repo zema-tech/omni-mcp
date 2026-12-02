@@ -1,7 +1,7 @@
 {
   "$schema": "./schema.json",
-  "version": "0.2.0",
-  "description": "Catalog of apps available through OmniMCP",
+  "version": "0.3.0",
+  "description": "Catalog of apps available through OmniMCP — select, link credentials, get tools",
   "apps": [
     {
       "id": "e2b-sandbox",
@@ -13,7 +13,8 @@
       "priority": "high",
       "language": "typescript",
       "upstream": "https://github.com/zema-tech/e2b-sandbox-mcp",
-      "description": "Secure cloud desktop + code interpreter sandboxes (computer-use, VNC, Kaggle tools)"
+      "auth": { "provider": "e2b", "env": ["E2B_API_KEY"] },
+      "description": "Secure cloud desktop + code interpreter sandboxes"
     },
     {
       "id": "termux",
@@ -25,82 +26,77 @@
       "priority": "high",
       "language": "go",
       "upstream": "https://github.com/zema-tech/termux-mcp",
-      "description": "Android/Termux device bridge: device info, UI automation, files, shell, location, SMS, media, tunnels"
+      "description": "Android/Termux device bridge"
     },
     {
-      "id": "slack",
-      "name": "Slack",
-      "category": "communication",
-      "hasOfficialMcp": false,
-      "omniMcpServer": "servers/slack",
-      "status": "planned",
+      "id": "github",
+      "name": "GitHub",
+      "category": "development",
+      "hasOfficialMcp": true,
+      "officialPackage": "@modelcontextprotocol/server-github",
+      "status": "available",
       "priority": "high",
-      "description": "Send messages, manage channels, search conversations"
-    },
-    {
-      "id": "gmail",
-      "name": "Gmail",
-      "category": "email",
-      "hasOfficialMcp": false,
-      "omniMcpServer": "servers/gmail",
-      "status": "planned",
-      "priority": "high",
-      "description": "Read, send, search and manage emails"
-    },
-    {
-      "id": "notion",
-      "name": "Notion",
-      "category": "productivity",
-      "hasOfficialMcp": false,
-      "omniMcpServer": "servers/notion",
-      "status": "planned",
-      "priority": "high",
-      "description": "Pages, databases, blocks and search"
+      "auth": { "provider": "github", "env": ["GITHUB_PERSONAL_ACCESS_TOKEN"] },
+      "description": "Repositories, issues, pull requests and code search"
     },
     {
       "id": "discord",
       "name": "Discord",
       "category": "communication",
       "hasOfficialMcp": false,
-      "status": "planned",
+      "status": "available",
       "priority": "high",
-      "description": "Messages, servers, channels and moderation"
+      "auth": { "provider": "discord", "env": ["DISCORD_TOKEN"] },
+      "description": "Messages, channels and guilds via bot token"
     },
     {
-      "id": "linear",
-      "name": "Linear",
-      "category": "project-management",
+      "id": "gmail",
+      "name": "Gmail",
+      "category": "email",
       "hasOfficialMcp": false,
-      "status": "planned",
-      "priority": "medium",
-      "description": "Issues, projects, cycles and comments"
+      "status": "available",
+      "priority": "high",
+      "auth": {
+        "provider": "google",
+        "env": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN"]
+      },
+      "description": "Read, send, search and manage emails"
     },
     {
-      "id": "stripe",
-      "name": "Stripe",
-      "category": "payments",
-      "hasOfficialMcp": false,
-      "status": "planned",
-      "priority": "medium",
-      "description": "Customers, payments, invoices and subscriptions"
+      "id": "notion",
+      "name": "Notion",
+      "category": "productivity",
+      "hasOfficialMcp": true,
+      "officialPackage": "@notionhq/notion-mcp-server",
+      "status": "available",
+      "priority": "high",
+      "auth": { "provider": "notion", "env": ["NOTION_TOKEN"] },
+      "description": "Pages, databases, blocks and search"
     },
     {
-      "id": "telegram",
-      "name": "Telegram",
+      "id": "slack",
+      "name": "Slack",
       "category": "communication",
-      "hasOfficialMcp": false,
-      "status": "planned",
-      "priority": "medium",
-      "description": "Bots, messages and chats"
+      "hasOfficialMcp": true,
+      "officialPackage": "@modelcontextprotocol/server-slack",
+      "status": "available",
+      "priority": "high",
+      "auth": { "provider": "slack", "env": ["SLACK_BOT_TOKEN", "SLACK_TEAM_ID"] },
+      "description": "Send messages, manage channels, search conversations"
     },
     {
-      "id": "shopify",
-      "name": "Shopify",
-      "category": "ecommerce",
-      "hasOfficialMcp": false,
-      "status": "planned",
-      "priority": "medium",
-      "description": "Products, orders, customers and inventory"
+      "id": "google-drive",
+      "name": "Google Drive",
+      "category": "storage",
+      "hasOfficialMcp": true,
+      "officialPackage": "@modelcontextprotocol/server-gdrive",
+      "status": "available",
+      "priority": "high",
+      "auth": {
+        "provider": "google",
+        "env": ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REFRESH_TOKEN"]
+      },
+      "description": "List, search, read and manage Drive files"
     },
     {
       "id": "filesystem",
@@ -111,15 +107,6 @@
       "status": "available",
       "priority": "high",
       "description": "Read and write local files"
-    },
-    {
-      "id": "github",
-      "name": "GitHub",
-      "category": "development",
-      "hasOfficialMcp": true,
-      "status": "available",
-      "priority": "high",
-      "description": "Repositories, issues, pull requests and more"
     }
   ]
 }
