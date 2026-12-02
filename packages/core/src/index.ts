@@ -1,9 +1,7 @@
 /**
- * @omnimcp/core v0.3
+ * @omnimcp/core v0.4
  *
- * Stabilized sessions + accounts + routing
- * MCP Gateway (one endpoint, many servers)
- * Universal Connector (local + remote registration)
+ * Sessions, gateway, connector, hub, auth, accounts, approvals
  */
 
 import {
@@ -46,6 +44,13 @@ import {
   type RegisteredConnector,
 } from "./connector.js";
 import { McpGateway, type GatewayOptions } from "./gateway.js";
+import { IntegrationHub, defaultHub } from "./hub.js";
+import {
+  AuthManager,
+  SecretVault,
+  defaultAuth,
+  OAUTH_PRESETS,
+} from "./auth.js";
 import type { MCPServerConfig } from "./types.js";
 
 export type { MCPServerConfig } from "./types.js";
@@ -91,14 +96,21 @@ export type {
 } from "./connector.js";
 export { McpGateway } from "./gateway.js";
 export type { GatewayOptions, GatewayStatus } from "./gateway.js";
+export { IntegrationHub, defaultHub } from "./hub.js";
+export type { HubApp, HubSearchOptions } from "./hub.js";
+export {
+  AuthManager,
+  SecretVault,
+  defaultAuth,
+  OAUTH_PRESETS,
+} from "./auth.js";
+export type { OAuthAppConfig, TokenSet } from "./auth.js";
 
 export interface SessionOptions {
   apps?: string[];
   servers?: MCPServerConfig[];
-  /** Also attach all currently registered UniversalConnector entries */
   includeConnectors?: boolean;
   mcp?: boolean;
-  /** Start HTTP gateway for this session */
   gateway?: boolean | GatewayOptions;
   allowedTools?: string[];
   env?: Record<string, string>;
@@ -118,6 +130,8 @@ export interface OmniMCPOptions {
   approvals?: ApprovalQueue;
   sessions?: SessionStore;
   connector?: UniversalConnector;
+  auth?: AuthManager;
+  hub?: IntegrationHub;
 }
 
 export interface Session {
@@ -126,7 +140,6 @@ export interface Session {
   apps: string[];
   servers: MCPServerConfig[];
   connectionErrors: { name: string; error: string }[];
-  /** Gateway base URL when gateway: true */
   gatewayUrl?: string;
   tools(): Promise<ToolDescriptor[]>;
   liveTools(): Promise<LiveTool[]>;
@@ -139,7 +152,6 @@ export interface Session {
   approve(requestId: string, note?: string): ApprovalRequest;
   deny(requestId: string, note?: string): ApprovalRequest;
   setup(): ReturnType<typeof integrationSetup>[];
-  /** Refresh live tools + route map */
   refresh(): Promise<LiveTool[]>;
   close(): Promise<void>;
   mcp?: { url: string };
@@ -151,6 +163,8 @@ export class OmniMCP {
   private approvals: ApprovalQueue;
   private sessions: SessionStore;
   private connector: UniversalConnector;
+  private auth: AuthManager;
+  private hub: IntegrationHub;
   private liveBySession = new Map<
     string,
     {
@@ -166,6 +180,10 @@ export class OmniMCP {
     this.approvals = options.approvals ?? defaultApprovalQueue;
     this.sessions = options.sessions ?? defaultSessionStore;
     this.connector = options.connector ?? defaultConnector;
+    this.auth =
+      options.auth ??
+      new AuthManager({ accounts: this.accounts });
+    this.hub = options.hub ?? defaultHub;
   }
 
   listApps(): string[] {
@@ -176,19 +194,43 @@ export class OmniMCP {
     return listIntegrations();
   }
 
+  /** Integration Hub search */
+  searchHub(opts?: Parameters<IntegrationHub["list"]>[0]) {
+    return this.hub.list({
+      ...opts,
+      accounts: opts?.accounts ?? this.accounts,
+    });
+  }
+
   integrationSetup(appId: string) {
     return integrationSetup(appId);
+  }
+
+  getAuth(): AuthManager {
+    return this.auth;
+  }
+
+  getHub(): IntegrationHub {
+    return this.hub;
   }
 
   linkAccount(input: LinkAccountInput): AccountInfo {
     return this.accounts.link(input);
   }
 
+  /** Prefer this for vault-backed API keys */
+  linkApiKey(input: {
+    userId: string;
+    provider: string;
+    label?: string;
+    secrets: Record<string, string>;
+  }): AccountInfo {
+    return this.auth.linkApiKey(input);
+  }
+
   listAccounts(userId: string, provider?: string): AccountInfo[] {
     return this.accounts.list(userId, provider);
   }
-
-  // ── Universal Connector ───────────────────────────────────
 
   registerServer(config: MCPServerConfig): RegisteredConnector {
     return this.connector.register(config);
@@ -247,7 +289,6 @@ export class OmniMCP {
     const connectorConfigs =
       options.includeConnectors !== false ? this.connector.configs() : [];
 
-    // Deduplicate by name (explicit servers win)
     const byName = new Map<string, MCPServerConfig>();
     for (const s of [
       ...resolved.servers,
@@ -320,6 +361,7 @@ export class OmniMCP {
     const sessions = this.sessions;
     const liveBySession = this.liveBySession;
     const connector = this.connector;
+    const hub = this.hub;
 
     const refresh = async () => {
       if (!connected.length) return [] as LiveTool[];
@@ -410,13 +452,14 @@ export class OmniMCP {
           return session.searchTools(String(args.query ?? args.q ?? ""));
         }
         if (toolName === "list_apps" || toolName === "list_integrations") {
-          return listIntegrations().map((a) => ({
+          return hub.list({ userId, accounts }).map((a) => ({
             id: a.id,
             name: a.name,
             category: a.category,
             status: a.status,
             description: a.description,
-            needsAuth: (a.accountRequirements?.length ?? 0) > 0,
+            needsAuth: a.requiresAuth,
+            linked: a.linked,
           }));
         }
         if (toolName === "integration_setup") {
@@ -507,7 +550,6 @@ export class OmniMCP {
     return session;
   }
 
-  /** Re-open a session from the store and reconnect servers */
   async use(sessionId: string, opts?: { connect?: boolean }): Promise<Session> {
     const record = this.sessions.get(sessionId);
     if (!record || record.closedAt) {
