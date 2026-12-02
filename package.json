@@ -1,6 +1,6 @@
 {
   "name": "omni-mcp",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Open-source Composio alternative — secure MCP gateway + integrations",
   "scripts": {
@@ -9,10 +9,16 @@
     "build:cli": "pnpm --filter @omnimcp/cli run build",
     "build:providers": "pnpm --filter @omnimcp/openai-agents --filter @omnimcp/anthropic --filter @omnimcp/generic run build",
     "test": "pnpm --filter @omnimcp/core run test",
-    "test:core": "pnpm --filter @omnimcp/core run test"
+    "test:core": "pnpm --filter @omnimcp/core run test",
+    "host": "node scripts/host.mjs",
+    "start": "node scripts/host.mjs",
+    "host:quick": "OMNIMCP_SKIP_BUILD=1 node scripts/host.mjs --no-build",
+    "dev:host": "pnpm build:core && node scripts/host.mjs --no-build"
   },
   "author": "zema-tech",
   "license": "MIT",
   "packageManager": "pnpm@9.0.0",
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

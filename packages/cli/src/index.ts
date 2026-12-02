@@ -3,6 +3,9 @@
  * OmniMCP CLI — manage integrations, accounts, sessions, tools from the terminal.
  */
 
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 import {
   OmniMCP,
   IntegrationHub,
@@ -17,6 +20,7 @@ function usage() {
   console.log(`OmniMCP CLI
 
 Usage:
+  omnimcp host [--port 3920] [--apps github,notion] [--connect] [--api-key k]
   omnimcp apps [--category <c>] [--query <q>]
   omnimcp setup <appId>
   omnimcp link <provider> --user <id> --secret KEY=VALUE [--secret KEY=VALUE]
@@ -29,6 +33,10 @@ Usage:
   omnimcp connectors add-remote --name <n> --url <url>
   omnimcp gateway --port <n> [--api-key <k>]
   omnimcp help
+
+Quick host (from repo root):
+  pnpm host
+  pnpm host -- --port 3920 --apps github --connect
 `);
 }
 
@@ -54,8 +62,6 @@ function parseArgs(argv: string[]) {
 }
 
 function multiSecret(flags: Record<string, string | boolean>): Record<string, string> {
-  // supports repeated --secret KEY=VALUE via space-joined last value only;
-  // also --secret KEY=VALUE in positional style collected from raw argv
   const secrets: Record<string, string> = {};
   const raw = process.argv.slice(2);
   for (let i = 0; i < raw.length; i++) {
@@ -81,6 +87,26 @@ async function main() {
 
   const cmd = argv[0];
   const { flags, positional } = parseArgs(argv.slice(1));
+
+  // Delegate full monorepo host to scripts/host.mjs when available
+  if (cmd === "host") {
+    const here = dirname(fileURLToPath(import.meta.url));
+    // dist/ -> packages/cli -> packages -> root
+    const root = join(here, "../../..");
+    const hostScript = join(root, "scripts/host.mjs");
+    const child = spawn(process.execPath, [hostScript, ...argv.slice(1)], {
+      stdio: "inherit",
+      cwd: root,
+      env: process.env,
+    });
+    await new Promise<void>((resolve, reject) => {
+      child.on("exit", (code) =>
+        code === 0 ? resolve() : reject(new Error(`host exited ${code}`)),
+      );
+      child.on("error", reject);
+    });
+    return;
+  }
 
   const accounts = new AccountStore();
   const vault = new SecretVault({
