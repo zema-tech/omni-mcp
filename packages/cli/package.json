@@ -1,10 +1,26 @@
 {
   "name": "@omnimcp/cli",
-  "version": "0.1.0",
-  "description": "OmniMCP CLI — search, link, execute tools from the terminal",
+  "version": "0.3.0",
+  "description": "OmniMCP CLI — apps, link, session, connectors, gateway",
   "type": "module",
   "bin": {
     "omnimcp": "./dist/index.js"
   },
-  "license": "MIT"
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "files": ["dist", "src"],
+  "dependencies": {
+    "@omnimcp/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
 }

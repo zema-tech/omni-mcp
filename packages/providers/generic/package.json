@@ -1,0 +1,25 @@
+{
+  "name": "@omnimcp/generic",
+  "version": "0.2.0",
+  "description": "Generic OpenAI-compatible function-calling adapter for OmniMCP",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "files": ["dist", "src"],
+  "peerDependencies": {
+    "@omnimcp/core": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  },
+  "license": "MIT"
+}

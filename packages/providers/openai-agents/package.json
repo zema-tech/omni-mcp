@@ -1,12 +1,26 @@
 {
   "name": "@omnimcp/openai-agents",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenAI Agents provider adapter for OmniMCP",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "files": ["dist", "src"],
   "peerDependencies": {
     "@omnimcp/core": "*"
-  }
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  },
+  "license": "MIT"
 }
