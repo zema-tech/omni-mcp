@@ -1,7 +1,7 @@
 {
   "name": "@omnimcp/core",
-  "version": "0.2.0",
-  "description": "OmniMCP core — sessions, MCP transport, tool router",
+  "version": "0.3.0",
+  "description": "OmniMCP core — sessions, gateway, connector, accounts, approvals",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -15,10 +15,7 @@
     "build": "tsc",
     "dev": "tsc --watch"
   },
-  "files": [
-    "dist",
-    "src"
-  ],
+  "files": ["dist", "src"],
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0"
   },
@@ -26,16 +23,6 @@
     "@types/node": "^22.10.2",
     "typescript": "^5.7.2"
   },
-  "keywords": [
-    "mcp",
-    "omnimcp",
-    "composio",
-    "ai-agents",
-    "e2b",
-    "termux"
-  ],
   "license": "MIT",
-  "engines": {
-    "node": ">=18"
-  }
+  "engines": { "node": ">=18" }
 }

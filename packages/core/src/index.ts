@@ -1,8 +1,9 @@
 /**
- * @omnimcp/core
+ * @omnimcp/core v0.3
  *
- * Open-source alternative to Composio — MCP-native.
- * Sessions + gateway + catalog + transport + accounts + approvals.
+ * Stabilized sessions + accounts + routing
+ * MCP Gateway (one endpoint, many servers)
+ * Universal Connector (local + remote registration)
  */
 
 import {
@@ -35,7 +36,19 @@ import {
   type ApprovalPolicy,
   type ApprovalRequest,
 } from "./approvals.js";
+import { SessionStore, defaultSessionStore } from "./session-store.js";
+import { ToolRouter } from "./router.js";
+import {
+  UniversalConnector,
+  defaultConnector,
+  type RegisterLocalInput,
+  type RegisterRemoteInput,
+  type RegisteredConnector,
+} from "./connector.js";
+import { McpGateway, type GatewayOptions } from "./gateway.js";
+import type { MCPServerConfig } from "./types.js";
 
+export type { MCPServerConfig } from "./types.js";
 export type { AppDefinition, ToolDescriptor } from "./catalog.js";
 export {
   APP_CATALOG,
@@ -65,11 +78,28 @@ export {
   ApprovalRequiredError,
   isRiskyToolName,
 } from "./approvals.js";
+export { SessionStore, defaultSessionStore } from "./session-store.js";
+export { ToolRouter } from "./router.js";
+export {
+  UniversalConnector,
+  defaultConnector,
+} from "./connector.js";
+export type {
+  RegisterLocalInput,
+  RegisterRemoteInput,
+  RegisteredConnector,
+} from "./connector.js";
+export { McpGateway } from "./gateway.js";
+export type { GatewayOptions, GatewayStatus } from "./gateway.js";
 
 export interface SessionOptions {
   apps?: string[];
   servers?: MCPServerConfig[];
+  /** Also attach all currently registered UniversalConnector entries */
+  includeConnectors?: boolean;
   mcp?: boolean;
+  /** Start HTTP gateway for this session */
+  gateway?: boolean | GatewayOptions;
   allowedTools?: string[];
   env?: Record<string, string>;
   connect?: boolean;
@@ -79,15 +109,6 @@ export interface SessionOptions {
   approvalTimeoutMs?: number;
 }
 
-export interface MCPServerConfig {
-  name: string;
-  command?: string;
-  args?: string[];
-  env?: Record<string, string>;
-  url?: string;
-  transport?: "stdio" | "sse" | "websocket";
-}
-
 export interface OmniMCPOptions {
   apiKey?: string;
   baseUrl?: string;
@@ -95,6 +116,8 @@ export interface OmniMCPOptions {
   env?: Record<string, string>;
   accounts?: AccountStore;
   approvals?: ApprovalQueue;
+  sessions?: SessionStore;
+  connector?: UniversalConnector;
 }
 
 export interface Session {
@@ -103,6 +126,8 @@ export interface Session {
   apps: string[];
   servers: MCPServerConfig[];
   connectionErrors: { name: string; error: string }[];
+  /** Gateway base URL when gateway: true */
+  gatewayUrl?: string;
   tools(): Promise<ToolDescriptor[]>;
   liveTools(): Promise<LiveTool[]>;
   execute(toolName: string, args?: Record<string, unknown>): Promise<unknown>;
@@ -113,8 +138,9 @@ export interface Session {
   pendingApprovals(): ApprovalRequest[];
   approve(requestId: string, note?: string): ApprovalRequest;
   deny(requestId: string, note?: string): ApprovalRequest;
-  /** Setup info for each app in this session (credentials needed + tools) */
   setup(): ReturnType<typeof integrationSetup>[];
+  /** Refresh live tools + route map */
+  refresh(): Promise<LiveTool[]>;
   close(): Promise<void>;
   mcp?: { url: string };
 }
@@ -123,23 +149,33 @@ export class OmniMCP {
   private options: OmniMCPOptions;
   private accounts: AccountStore;
   private approvals: ApprovalQueue;
+  private sessions: SessionStore;
+  private connector: UniversalConnector;
+  private liveBySession = new Map<
+    string,
+    {
+      connected: ConnectedServer[];
+      router: ToolRouter;
+      gateway?: McpGateway;
+    }
+  >();
 
   constructor(options: OmniMCPOptions = {}) {
     this.options = options;
     this.accounts = options.accounts ?? defaultAccountStore;
     this.approvals = options.approvals ?? defaultApprovalQueue;
+    this.sessions = options.sessions ?? defaultSessionStore;
+    this.connector = options.connector ?? defaultConnector;
   }
 
   listApps(): string[] {
     return Object.keys(APP_CATALOG);
   }
 
-  /** All selectable integrations with metadata */
   listIntegrations(): AppDefinition[] {
     return listIntegrations();
   }
 
-  /** Credential + tool checklist for one integration */
   integrationSetup(appId: string) {
     return integrationSetup(appId);
   }
@@ -152,6 +188,32 @@ export class OmniMCP {
     return this.accounts.list(userId, provider);
   }
 
+  // ── Universal Connector ───────────────────────────────────
+
+  registerServer(config: MCPServerConfig): RegisteredConnector {
+    return this.connector.register(config);
+  }
+
+  registerLocal(input: RegisterLocalInput): RegisteredConnector {
+    return this.connector.registerLocal(input);
+  }
+
+  registerRemote(input: RegisterRemoteInput): RegisteredConnector {
+    return this.connector.registerRemote(input);
+  }
+
+  listConnectors(): RegisteredConnector[] {
+    return this.connector.list();
+  }
+
+  unregisterServer(name: string): boolean {
+    return this.connector.unregister(name);
+  }
+
+  listSessions(userId?: string) {
+    return this.sessions.list(userId);
+  }
+
   async create(userId: string, options: SessionOptions = {}): Promise<Session> {
     const sessionId = `sess_${userId}_${Date.now()}`;
     const appIds = options.apps ?? [];
@@ -161,7 +223,7 @@ export class OmniMCP {
     const resolved = resolveApps(appIds);
     if (resolved.unknown.length) {
       console.warn(
-        `[OmniMCP] Unknown app ids (ignored): ${resolved.unknown.join(", ")}`,
+        `[OmniMCP] Unknown app ids: ${resolved.unknown.join(", ")}`,
       );
     }
 
@@ -169,12 +231,10 @@ export class OmniMCP {
     for (const app of resolved.apps) {
       for (const req of app.accountRequirements ?? []) {
         const accountId = options.accountIds?.[req.provider];
-        const secrets = this.accounts.envForProvider(
-          userId,
-          req.provider,
-          accountId,
+        Object.assign(
+          fromAccounts,
+          this.accounts.envForProvider(userId, req.provider, accountId),
         );
-        Object.assign(fromAccounts, secrets);
       }
     }
 
@@ -184,16 +244,22 @@ export class OmniMCP {
       ...options.env,
     };
 
-    const serverConfigs: MCPServerConfig[] = [
-      ...resolved.servers.map((s) => ({
+    const connectorConfigs =
+      options.includeConnectors !== false ? this.connector.configs() : [];
+
+    // Deduplicate by name (explicit servers win)
+    const byName = new Map<string, MCPServerConfig>();
+    for (const s of [
+      ...resolved.servers,
+      ...connectorConfigs,
+      ...(options.servers ?? []),
+    ]) {
+      byName.set(s.name, {
         ...s,
         env: { ...s.env, ...sessionEnv },
-      })),
-      ...(options.servers ?? []).map((s) => ({
-        ...s,
-        env: { ...s.env, ...sessionEnv },
-      })),
-    ];
+      });
+    }
+    const serverConfigs = [...byName.values()];
 
     let catalogTools = resolved.tools;
     if (options.allowedTools?.length) {
@@ -203,13 +269,42 @@ export class OmniMCP {
 
     let connected: ConnectedServer[] = [];
     let connectionErrors: { name: string; error: string }[] = [];
+    const router = new ToolRouter();
     let cachedLive: LiveTool[] | null = null;
+    let gateway: McpGateway | undefined;
+    let gatewayUrl: string | undefined;
 
     if (shouldConnect && serverConfigs.length > 0) {
       const result = await connectServers(serverConfigs);
       connected = result.connected;
       connectionErrors = result.errors;
+      if (connected.length) {
+        cachedLive = await listLiveTools(connected);
+        router.rebuild(cachedLive);
+      }
     }
+
+    if (options.gateway && connected.length) {
+      const gwOpts =
+        typeof options.gateway === "object" ? options.gateway : {};
+      gateway = new McpGateway(gwOpts);
+      gateway.attach(connected);
+      gatewayUrl = await gateway.start();
+    }
+
+    const now = new Date().toISOString();
+    this.sessions.save({
+      sessionId,
+      userId,
+      apps: resolved.apps.map((a) => a.id),
+      servers: serverConfigs.map(({ env: _e, ...rest }) => rest),
+      routes: router.toRecord(),
+      createdAt: now,
+      updatedAt: now,
+      meta: { gatewayUrl },
+    });
+
+    this.liveBySession.set(sessionId, { connected, router, gateway });
 
     console.log(`[OmniMCP] Session ${sessionId} user=${userId}`);
     if (resolved.apps.length) {
@@ -218,19 +313,25 @@ export class OmniMCP {
     if (connected.length) {
       console.log(`  Connected: ${connected.map((c) => c.name).join(", ")}`);
     }
+    if (gatewayUrl) console.log(`  Gateway: ${gatewayUrl}`);
 
-    const refreshLive = async () => {
+    const accounts = this.accounts;
+    const approvals = this.approvals;
+    const sessions = this.sessions;
+    const liveBySession = this.liveBySession;
+
+    const refresh = async () => {
       if (!connected.length) return [] as LiveTool[];
       cachedLive = await listLiveTools(connected);
       if (options.allowedTools?.length) {
         const allow = new Set(options.allowedTools);
         cachedLive = cachedLive.filter((t) => allow.has(t.name));
       }
+      router.rebuild(cachedLive);
+      sessions.updateRoutes(sessionId, router.toRecord());
+      gateway?.attach(connected);
       return cachedLive;
     };
-
-    const accounts = this.accounts;
-    const approvals = this.approvals;
 
     const session: Session = {
       sessionId,
@@ -238,6 +339,7 @@ export class OmniMCP {
       apps: resolved.apps.map((a) => a.id),
       servers: serverConfigs,
       connectionErrors,
+      gatewayUrl,
 
       setup() {
         return appIds.map((id) => integrationSetup(id)).filter(Boolean);
@@ -245,7 +347,7 @@ export class OmniMCP {
 
       async tools() {
         if (connected.length) {
-          const live = cachedLive ?? (await refreshLive());
+          const live = cachedLive ?? (await refresh());
           if (live.length) {
             return live.map((t) => ({
               name: t.name,
@@ -260,7 +362,11 @@ export class OmniMCP {
       },
 
       async liveTools() {
-        return cachedLive ?? (await refreshLive());
+        return cachedLive ?? (await refresh());
+      },
+
+      async refresh() {
+        return refresh();
       },
 
       async searchTools(query: string) {
@@ -323,75 +429,91 @@ export class OmniMCP {
         if (toolName === "pending_approvals") {
           return session.pendingApprovals();
         }
+        if (toolName === "list_connectors") {
+          return liveBySession && true
+            ? (globalThis as any)
+            : null;
+        }
 
-        const catalogTool = catalogTools.find((t) => t.name === toolName);
+        const bare = toolName.includes("__")
+          ? toolName.slice(toolName.indexOf("__") + 2)
+          : toolName;
+
+        const catalogTool = catalogTools.find(
+          (t) => t.name === bare || t.name === toolName,
+        );
         const app = resolved.apps.find((a) => a.id === catalogTool?.appId);
         const policy =
           options.approvalPolicy ?? policyForTool(catalogTool, app);
-        const gate = needsApproval(policy, toolName);
+        const gate = needsApproval(policy, bare);
 
         if (gate.required) {
           const req = approvals.create({
             sessionId,
             userId,
-            toolName,
-            appId: catalogTool?.appId,
+            toolName: bare,
+            appId: catalogTool?.appId ?? router.resolve(toolName),
             args,
             policy,
             reason: gate.reason,
           });
-          console.log(
-            `[OmniMCP] Approval required ${req.id} tool=${toolName}`,
-          );
-
-          if (!waitForApproval) {
-            throw new ApprovalRequiredError(req);
-          }
-
+          if (!waitForApproval) throw new ApprovalRequiredError(req);
           const ok = await approvals.waitForDecision(
             req.id,
             options.approvalTimeoutMs ?? 120_000,
           );
           if (!ok) {
             throw new Error(
-              `Tool "${toolName}" was denied or approval timed out (${req.id})`,
+              `Tool "${bare}" denied or timed out (${req.id})`,
             );
           }
         }
 
         if (!connected.length) {
           throw new Error(
-            `No MCP servers connected. Tool "${toolName}" is on "${catalogTool?.appId ?? "?"}". ` +
-              `Link accounts and ensure connect: true.`,
+            `No MCP servers connected for tool "${toolName}". Link accounts / register connectors.`,
           );
         }
 
         const hint =
+          router.resolve(toolName) ??
           catalogTool?.appId ??
-          (cachedLive ?? []).find((t) => t.name === toolName)?.serverName;
+          (cachedLive ?? []).find((t) => t.name === bare)?.serverName;
 
-        return callLiveTool(connected, toolName, args, hint);
+        return callLiveTool(connected, bare, args, hint);
       },
 
       async close() {
+        await gateway?.stop();
         await Promise.allSettled(connected.map((c) => c.close()));
         connected = [];
         cachedLive = null;
+        liveBySession.delete(sessionId);
+        sessions.markClosed(sessionId);
       },
     };
 
-    if (options.mcp) {
+    if (options.mcp || gatewayUrl) {
       session.mcp = {
-        url: `https://mcp.omnimcp.dev/session/${sessionId}`,
+        url: gatewayUrl ?? `https://mcp.omnimcp.dev/session/${sessionId}`,
       };
     }
 
     return session;
   }
 
-  async use(sessionId: string): Promise<Session> {
-    console.log(`[OmniMCP] Reusing session ${sessionId} (store not implemented)`);
-    return this.create("unknown", { connect: false });
+  /** Re-open a session from the store and reconnect servers */
+  async use(sessionId: string, opts?: { connect?: boolean }): Promise<Session> {
+    const record = this.sessions.get(sessionId);
+    if (!record || record.closedAt) {
+      throw new Error(`Session "${sessionId}" not found or closed`);
+    }
+    return this.create(record.userId, {
+      apps: record.apps,
+      servers: record.servers,
+      connect: opts?.connect !== false,
+      includeConnectors: false,
+    });
   }
 }
 
