@@ -20,6 +20,7 @@
     "@omnimcp/core": "*"
   },
   "devDependencies": {
+    "@omnimcp/core": "workspace:*",
     "typescript": "^5.7.2"
   },
   "license": "MIT"

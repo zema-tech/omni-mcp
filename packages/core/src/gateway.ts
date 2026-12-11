@@ -299,9 +299,17 @@ export class McpGateway {
         return;
       }
 
-      // API auth
+      // API auth — static/SPA fallback must never swallow API routes
+      const apiPaths = [
+        this.opts.healthPath,
+        this.opts.toolsPath,
+        this.opts.executePath,
+        this.opts.mcpPath,
+      ];
       const isPublicAsset =
-        this.opts.staticDir && tryServeStatic(req, res, this.opts.staticDir);
+        this.opts.staticDir &&
+        !apiPaths.includes(url.pathname) &&
+        tryServeStatic(req, res, this.opts.staticDir);
       if (isPublicAsset) return;
 
       if (!this.auth(req)) {

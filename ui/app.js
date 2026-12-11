@@ -1,6 +1,6 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-const state = { health: null, tools: [], selectedTool: null, category: "all", toastTimer: null };
+const state = { health: null, tools: [], selectedTool: null, category: "all", toastTimer: null, activity: [] };
 const pages = {
   overview: ["Overview", "Your MCP control plane"],
   integrations: ["Integration Hub", "Discover and configure integrations"],
@@ -41,6 +41,11 @@ async function api(path, options = {}) {
     throw error;
   }
   return body;
+}
+function logActivity(symbol, label, detail, ok = true) {
+  state.activity.unshift({ symbol, label, detail, ok, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) });
+  state.activity = state.activity.slice(0, 8);
+  $("#activity-list").innerHTML = state.activity.map((item) => '<div class="server-row"><span class="server-symbol">' + escapeHTML(item.symbol) + '</span><span class="server-row-copy"><strong>' + escapeHTML(item.label) + '</strong><small>' + escapeHTML(item.time + " · " + item.detail) + '</small></span><span class="server-state">' + (item.ok ? "OK" : "ERROR") + '</span></div>').join("");
 }
 function toast(message, error = false) {
   const element = $("#toast");
@@ -219,12 +224,14 @@ async function executeSelectedTool() {
   button.textContent = "Running…";
   output.classList.remove("hidden");
   output.textContent = "Waiting for gateway response…";
+  const name = state.selectedTool.qualifiedName || state.selectedTool.name;
   try {
-    const name = state.selectedTool.qualifiedName || state.selectedTool.name;
     const result = await api("/execute", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tool: name, arguments: args }) });
     output.textContent = JSON.stringify(result, null, 2);
+    logActivity("⟡", name, "Tool executed via POST /execute");
   } catch (error) {
     output.textContent = JSON.stringify({ error: error.message, status: error.status || null }, null, 2);
+    logActivity("⟡", name, error.message, false);
   } finally {
     button.disabled = false;
     button.innerHTML = 'Run tool <span>→</span>';
@@ -233,7 +240,7 @@ async function executeSelectedTool() {
 function bindEvents() {
   $$("[data-view]").forEach((button) => button.addEventListener("click", () => goTo(button.dataset.view)));
   $$("[data-jump]").forEach((button) => button.addEventListener("click", () => goTo(button.dataset.jump)));
-  $("#refresh-button").addEventListener("click", async () => { await loadHealth(); await loadTools(); renderIntegrations(); toast("Runtime refreshed"); });
+  $("#refresh-button").addEventListener("click", async () => { await loadHealth(); await loadTools(); renderIntegrations(); logActivity("↻", "Runtime refreshed", state.health ? state.tools.length + " tools discovered" : "Gateway unavailable", !!state.health); toast("Runtime refreshed"); });
   $("#servers-refresh").addEventListener("click", loadHealth);
   $("#integration-search").addEventListener("input", renderIntegrations);
   $$("#integration-filters [data-category]").forEach((button) => button.addEventListener("click", () => {

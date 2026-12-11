@@ -189,7 +189,10 @@ export class CodeSandboxManager {
     }
 
     try {
-      await sandbox.files.write(path, data);
+      await sandbox.files.write(
+        path,
+        data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer
+      );
       return {
         success: true,
         path,

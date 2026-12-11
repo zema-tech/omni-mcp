@@ -2,25 +2,27 @@
 
   <img src="docs/assets/hero.jpg" width="100%" alt="OmniMCP — One gateway. Every tool. Your AI ecosystem." />
 
-  <h3>⚡ The open-source, MCP-native integration hub for AI agents.</h3>
+  <h3>One gateway. Every tool. On your machine.</h3>
 
   <p>
-    <em>Connect MCP servers, discover tools progressively, and orchestrate integrations
-    through one unified session layer.</em>
+    <em>A self-hosted, MCP-native integration hub: connect MCP servers once,
+    discover their tools progressively, and let your agents call them through
+    one session, one gateway, one control center.</em>
   </p>
 
   <p>
-    <a href="https://github.com/zema-tech/omni-mcp/stargazers"><img src="https://img.shields.io/github/stars/zema-tech/omni-mcp?style=for-the-badge&logo=github&color=7C3AED&label=STARS" alt="GitHub stars" /></a>
-    <a href="https://github.com/zema-tech/omni-mcp/network/members"><img src="https://img.shields.io/github/forks/zema-tech/omni-mcp?style=for-the-badge&logo=git&color=0891B2&label=FORKS" alt="GitHub forks" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT-22C55E?style=for-the-badge" alt="MIT license" /></a>
     <img src="https://img.shields.io/badge/MCP-NATIVE-8B5CF6?style=for-the-badge" alt="MCP native" />
+    <img src="https://img.shields.io/badge/SELF--HOSTED-0891B2?style=for-the-badge" alt="Self-hosted" />
     <img src="https://img.shields.io/badge/STATUS-EARLY%20DEVELOPMENT-F59E0B?style=for-the-badge" alt="Early development" />
   </p>
 
   <p>
-    <a href="#-what-is-omnimcp">Explore</a> ·
+    <a href="#-control-center">Control Center</a> ·
+    <a href="#-catalog">Catalog</a> ·
     <a href="#-quick-start">Quick start</a> ·
     <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+    <a href="#-honest-limits">Limits</a> ·
     <a href="#-contributing">Contribute</a>
   </p>
 
@@ -30,17 +32,26 @@
 
 ## ✦ What is OmniMCP?
 
-**OmniMCP is a unified hub for the Model Context Protocol (MCP).**
+Integration platforms taught agents a useful trick: one catalog, one place to
+link accounts, tools discovered on demand instead of hardcoded per app.
+OmniMCP takes that idea and rebuilds it **MCP-first and open source**, running
+on your machine or VPS — no hosted control plane, your credentials stay in
+your runtime.
 
-Instead of wiring every AI agent to every tool separately, OmniMCP gives your
-application one place to connect MCP servers, discover available tools, and
-execute them through isolated user sessions.
+Instead of wiring every agent to every tool separately, your application opens
+one OmniMCP session, selects the apps it may use, and gets:
 
-The project takes inspiration from integration platforms such as
-[Composio](https://github.com/ComposioHQ/composio), with an **MCP-first,
-open-source approach**.
+- **Progressive discovery** — tool descriptors from the catalog, live tools
+  from connected servers, search before loading everything into context.
+- **Isolated sessions** — per-user app selection, accounts and approvals.
+- **One execution path** — stdio for local servers, SSE for remote ones,
+  routed through a consistent session API or the HTTP gateway.
+- **Credential boundaries** — secrets are injected per server through the
+  environment, never written into tool descriptions or the browser UI.
 
-> **One integration layer. Multiple servers. A cleaner toolchain for AI agents.**
+> Early development, honestly: the core, gateway, CLI and Control Center work
+> today; parts of the catalog are entries pointing at external servers, not
+> bundled integrations. The [catalog table](#-catalog) says which is which.
 
 <div align="center">
   <img src="docs/assets/idea.jpg" width="90%" alt="From fragmented tools to one unified hub" />
@@ -48,94 +59,78 @@ open-source approach**.
 
 ---
 
-## ◈ The idea
+## ◈ Control Center
 
-An agent should not need a different integration strategy for every service.
-OmniMCP is designed to sit between your agent and the MCP servers it needs.
+OmniMCP ships its own dashboard — the **Control Center** — served by the same
+process as the gateway. No separate frontend to deploy.
 
-<div align="center">
-  <img src="docs/assets/arch.jpg" width="90%" alt="OmniMCP architecture: agent to core to servers" />
-</div>
-
-```mermaid
-flowchart TB
-    A["AI Agent / Application"] --> O["OmniMCP Core"]
-    O --> S["User Session"]
-    S --> D["Tool discovery"]
-    S --> R["Tool router"]
-    R --> E["E2B Sandbox MCP"]
-    R --> T["Termux MCP"]
-    R --> X["External MCP servers"]
-    C["App Catalog"] --> S
-    G["Credentials / Environment"] -.-> R
+```bash
+pnpm install
+pnpm host
+# open http://127.0.0.1:3920
 ```
 
----
+`pnpm host` builds `@omnimcp/core`, starts a session and serves the UI plus
+gateway on `127.0.0.1:3920` by default. It starts with no app servers
+connected; add catalog apps or registered connectors explicitly:
 
-## ⚙️ Core capabilities
+```bash
+pnpm host -- --port 3920 --apps e2b-sandbox --connect
+OMNIMCP_GATEWAY_KEY="change-me" pnpm host   # protect the API routes
+```
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>◉ Session-based access</h3>
-      Create a session for a user and select the apps and servers available to it.
-    </td>
-    <td width="50%" valign="top">
-      <h3>⌕ Progressive discovery</h3>
-      Load tool descriptors from the catalog and retrieve live tools from connected MCP servers.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>⇄ Multiple transports</h3>
-      Connect local servers over stdio or remote servers through the supported SSE transport.
-    </td>
-    <td valign="top">
-      <h3>⌘ Unified execution</h3>
-      Search tools and execute them through a consistent session API.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>▣ Server isolation</h3>
-      Each toolkit can run as its own MCP server process.
-    </td>
-    <td valign="top">
-      <h3>⌑ Credential boundaries</h3>
-      Server credentials are passed through environment configuration, not tool descriptions.
-    </td>
-  </tr>
-</table>
+What you get in the console:
 
----
-
-## 🧩 Integrated toolkits
-
-The following custom servers are currently integrated into this monorepo:
-
-| Toolkit | What it brings | Implementation | Status |
-|:--|:--|:--:|:--:|
-| **E2B Sandbox** | Cloud desktop, computer-use and code-interpreter sandbox tools | TypeScript | 🟢 Integrated |
-| **Termux** | Android device bridge, shell, files and UI automation | Go | 🟢 Integrated |
-
-<p align="center">
-  <a href="https://github.com/zema-tech/e2b-sandbox-mcp"><img src="https://img.shields.io/badge/E2B-Sandbox-7C3AED?style=for-the-badge&logo=linux&logoColor=white" alt="E2B Sandbox" /></a>
-  <a href="https://github.com/zema-tech/termux-mcp"><img src="https://img.shields.io/badge/Termux-Android-16A34A?style=for-the-badge&logo=android&logoColor=white" alt="Termux Android" /></a>
-</p>
-
-### Catalog availability
-
-OmniMCP's catalog also includes entries for external MCP servers and future
-integrations. **Available** does not mean a custom OmniMCP server is bundled,
-and **planned** integrations are not ready to use yet.
-
-| App | Catalog status |
+| View | What it does |
 |:--|:--|
-| Filesystem, GitHub | Available via catalog |
-| Slack, Gmail, Notion, Discord | Planned |
-| Linear, Stripe, Telegram, Shopify | Planned |
+| **Overview** | Gateway status, connected servers, live tool count, auth state, and a session-only recent-activity log |
+| **Integration Hub** | The catalog with search, category filters and CONNECTED / INTEGRATED / AVAILABLE states |
+| **MCP Servers** | Live connections plus local (stdio) and remote (SSE) connector command generators |
+| **Tool Explorer** | Live tools, input schemas, and execution through `POST /execute` |
+| **Gateway** | Base URL, endpoint list and the live `/health` payload |
+| **Credentials** | How account linking works — via CLI/SDK, secrets never enter the browser |
+| **Security & Policies** | Auth state, approval policies, and what this console can and cannot reach |
 
-See the source of truth: [registry/apps.json](registry/apps.json).
+### Gateway endpoints
+
+| Method | Path | Purpose |
+|:--|:--|:--|
+| `GET` | `/health` | Runtime status, connected servers, tool count, auth state |
+| `GET` | `/tools` | Live tools discovered from connected servers |
+| `POST` | `/execute` | Invoke a discovered tool (`{ "tool": "...", "arguments": {} }`) |
+| `POST` | `/mcp` | MCP JSON-RPC: `initialize`, `tools/list`, `tools/call` |
+
+When `OMNIMCP_GATEWAY_KEY` is set, API routes require it as a Bearer token or
+`X-Api-Key` header; the Control Center top bar has a field for it. Host flags:
+`--port`, `--host`, `--apps a,b`, `--connect`, `--user`, `--api-key`,
+`--require-auth`, `--no-ui` (environment equivalents: `OMNIMCP_PORT`,
+`OMNIMCP_HOST`, `OMNIMCP_APPS`, `OMNIMCP_CONNECT`, `OMNIMCP_USER`,
+`OMNIMCP_GATEWAY_KEY`).
+
+---
+
+## 🧩 Catalog
+
+Source of truth: [registry/apps.json](registry/apps.json). **Integrated**
+means a server lives in this monorepo. **Available** means a catalog entry
+exists — usually pointing at an official external MCP server — but no
+OmniMCP server is bundled for it, and you still provide the credentials.
+
+| App | Category | Status | How it connects | Credentials (env) |
+|:--|:--|:--|:--|:--|
+| **E2B Sandbox** | system | 🟢 Integrated | `servers/e2b-sandbox` (TypeScript) | `E2B_API_KEY` |
+| **Termux (Android)** | system | 🟢 Integrated | `servers/termux` (Go) | — |
+| GitHub | development | Available | `@modelcontextprotocol/server-github` | `GITHUB_PERSONAL_ACCESS_TOKEN` |
+| Discord | communication | Available | Catalog entry, no bundled server | `DISCORD_TOKEN` |
+| Gmail | email | Available | Catalog entry, no bundled server | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
+| Notion | productivity | Available | `@notionhq/notion-mcp-server` | `NOTION_TOKEN` |
+| Slack | communication | Available | `@modelcontextprotocol/server-slack` | `SLACK_BOT_TOKEN`, `SLACK_TEAM_ID` |
+| Google Drive | storage | Available | `@modelcontextprotocol/server-gdrive` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
+| Filesystem | system | Available | `@modelcontextprotocol/server-filesystem` | — |
+
+Any other compatible MCP server can be registered through the Universal
+Connector (local stdio command or remote SSE URL) even if it is not in this
+catalog — see the CLI below.
 
 ---
 
@@ -143,57 +138,55 @@ See the source of truth: [registry/apps.json](registry/apps.json).
 
 ### Requirements
 
-- Node.js **18+** for the core package
-- [pnpm](https://pnpm.io/) 9+
-- Go toolchain only if you are building or running the Termux server
-- An E2B API key for the E2B toolkit
+- Node.js **18+** (the E2B server package declares 20+)
+- [pnpm](https://pnpm.io/) 9
+- Go toolchain only if you build or run the Termux server
+- An E2B API key only if you actually create sandboxes
 
-### 1. Clone the repository
+### 1. Install and build
 
 ```bash
 git clone https://github.com/zema-tech/omni-mcp.git
 cd omni-mcp
 pnpm install
+pnpm build        # core, CLI, providers, E2B server
+pnpm test         # core security/session tests
 ```
 
-### 2. Build the core and E2B server
+### 2. Run the Control Center
 
 ```bash
-pnpm build
+pnpm host
+# http://127.0.0.1:3920
 ```
 
-### 3. Configure the E2B credential
-
-Keep secrets out of source control. Provide your key through the environment:
+### 3. Or run the session example
 
 ```bash
-export E2B_API_KEY="your-e2b-api-key"
+export E2B_API_KEY="your-e2b-api-key"   # only needed to create sandboxes
+pnpm --filter @omnimcp/core exec tsx ../../examples/session-e2b.ts
 ```
 
-### 4. Run the session example
+This uses the `tsx` already in the workspace — no extra download. The example
+creates a session, lists catalog tools and searches them. Check
+`connectionErrors` in the output: catalog tools are listed even when the
+server process fails to connect (the E2B server refuses to start without
+`MCP_API_TOKEN`, or `ALLOW_INSECURE=true` for local development only).
 
-```bash
-npx tsx examples/session-e2b.ts
-```
-
-The example creates a session, lists available tools, searches for sandbox
-tools, and closes the session. The actual sandbox execution example is
-commented out until you choose to invoke it.
+More examples in [examples/](examples/): accounts and approvals, gateway +
+connector, integrations.
 
 ---
 
 ## 💻 Use the Core API
 
-The core package currently lives in this monorepo at `packages/core`. It is not
-presented here as a published npm package.
+Examples import the core from source inside this monorepo:
 
 ```ts
 import { OmniMCP } from "./packages/core/src/index.js";
 
 const omni = new OmniMCP({
-  env: {
-    E2B_API_KEY: process.env.E2B_API_KEY ?? "",
-  },
+  env: { E2B_API_KEY: process.env.E2B_API_KEY ?? "" },
 });
 
 const session = await omni.create("user_123", {
@@ -208,7 +201,7 @@ console.log(tools.map((tool) => tool.name));
 const matches = await session.searchTools("sandbox");
 console.log(matches);
 
-// Execute a tool when the server and credentials are configured
+// Execute when the server and credentials are configured
 // const result = await session.execute("create_sandbox", {
 //   resolution: [1280, 720],
 // });
@@ -218,70 +211,120 @@ await session.close();
 
 ### Connect an external MCP server
 
-You can add an external server to a session. For a remote Termux instance,
-configure its reachable MCP endpoint:
-
 ```ts
 const session = await omni.create("user_123", {
   apps: ["e2b-sandbox"],
   servers: [
-    {
-      name: "termux",
-      url: "https://your-device-endpoint.example/mcp",
-    },
+    { name: "termux", url: "https://your-device-endpoint.example/mcp" },
   ],
-  env: {
-    E2B_API_KEY: process.env.E2B_API_KEY ?? "",
-  },
+  env: { E2B_API_KEY: process.env.E2B_API_KEY ?? "" },
 });
 ```
 
-Remote URL connections currently use the MCP SDK's SSE client transport. Make
-sure the endpoint is reachable and compatible with that transport.
+Remote URL connections use the MCP SDK's **SSE client transport** today.
+Streamable HTTP is on the roadmap, not in the code yet — make sure the
+endpoint you point at speaks SSE.
+
+### CLI
+
+After `pnpm build`, the CLI binary is `packages/cli/dist/index.js`
+(`omnimcp` when installed/linked):
+
+```bash
+node packages/cli/dist/index.js help
+node packages/cli/dist/index.js apps --category development
+node packages/cli/dist/index.js setup github
+node packages/cli/dist/index.js connectors add-local --name fs --command npx --args "-y,@modelcontextprotocol/server-filesystem,/tmp"
+node packages/cli/dist/index.js link github --user local --secret GITHUB_PERSONAL_ACCESS_TOKEN=...
+```
+
+Account linking, connector registration and session management live here and
+in the SDK. The Control Center generates these commands; it does not pretend
+to run them from the browser.
 
 ---
 
 ## 🏗️ Architecture
 
-OmniMCP is organized as a TypeScript monorepo with custom MCP servers alongside
-the core session and transport layer.
+```mermaid
+flowchart TB
+    A["AI Agent / Application"] --> O["OmniMCP Core"]
+    UI["Control Center (ui/)"] --> G["HTTP Gateway"]
+    G --> O
+    O --> S["User Session"]
+    S --> D["Tool discovery"]
+    S --> R["Tool router"]
+    R --> E["E2B Sandbox MCP"]
+    R --> T["Termux MCP"]
+    R --> X["External MCP servers"]
+    C["App Catalog"] --> S
+    V["Accounts / Vault / Approvals"] -.-> S
+```
 
 ```text
 omni-mcp/
 ├── packages/
-│   ├── core/                 # Sessions, catalog, MCP transport and routing
-│   ├── providers/            # Provider adapter workspace
-│   └── cli/                  # CLI workspace
+│   ├── core/            # Sessions, catalog, hub, gateway, connector,
+│   │                    # accounts, vault, approvals, stdio/SSE transport
+│   ├── cli/             # omnimcp CLI: apps, link, session, connectors, host
+│   └── providers/       # Tool adapters: openai-agents, anthropic, generic
 ├── servers/
-│   ├── e2b-sandbox/          # TypeScript MCP server
-│   └── termux/               # Go MCP server for Android
-├── registry/                 # App catalog (apps.json)
-├── examples/                 # Runnable session examples
-└── docs/                     # Architecture and project docs
+│   ├── e2b-sandbox/     # TypeScript MCP server (desktop + code interpreter)
+│   └── termux/          # Go MCP server for Android
+├── ui/                  # Control Center (static, served by the gateway)
+├── registry/            # App catalog (apps.json) — source of truth
+├── scripts/host.mjs     # pnpm host: build core, session, gateway + UI
+├── examples/            # Runnable session/account/gateway examples
+└── docs/                # Architecture, security, integrations, roadmaps
 ```
+
+Deeper reading: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
+[docs/SECURITY.md](docs/SECURITY.md),
+[docs/ACCOUNTS_AND_APPROVALS.md](docs/ACCOUNTS_AND_APPROVALS.md),
+[docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
+---
+
+## ⚠️ Honest limits
+
+- **Early development.** APIs and catalog entries can change; pin what you
+  depend on.
+- **"Available" ≠ bundled.** Seven of the nine catalog entries point at
+  external servers or are catalog-only. Only E2B Sandbox and Termux ship
+  servers in this repo.
+- **SSE, not Streamable HTTP** for remote MCP connections today.
+- **Administration is CLI/SDK.** Connector registration, account linking and
+  credential management have no browser API yet — by design, secrets do not
+  pass through the frontend.
+- **No approval queue in the UI.** Approval policies are enforced by the
+  gateway; pending approvals are not exposed through a dedicated endpoint.
+- **Recent activity is session-only.** The Overview log lives in browser
+  memory and disappears on reload; there is no persisted audit trail yet.
+- **Protect the gateway** before exposing it beyond localhost:
+  `OMNIMCP_GATEWAY_KEY` plus your own network controls. The E2B server
+  additionally refuses to start without `MCP_API_TOKEN` unless you explicitly
+  set `ALLOW_INSECURE=true` for local development.
 
 ---
 
 ## 🗺️ Roadmap
 
 - [ ] Streamable HTTP transport alongside SSE
-- [ ] Catalog integrations: Slack, Gmail, Notion, Discord
-- [ ] Credential vault with multi-tenant session isolation
-- [ ] CLI for local server orchestration
-- [ ] Observability: tracing and audit for tool execution
+- [ ] Bundled servers for available catalog entries (Discord, Gmail first)
+- [ ] Approval queue and connector administration in the Control Center
+- [ ] Persisted observability: execution audit beyond the session log
+- [ ] Multi-tenant hardening of vault and session isolation
 
 ---
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please read
-[CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before
+opening a pull request, and keep catalog changes in
+[registry/apps.json](registry/apps.json) in sync with the table above.
 
 ---
 
 <div align="center">
-
-  <img src="https://img.shields.io/badge/OMNI%20MCP-One%20gateway.%20Every%20tool.-7C3AED?style=for-the-badge" alt="OmniMCP" /><br/>
-  <sub>Built with ⚡ by <a href="https://github.com/zema-tech">zema-tech</a> · MIT License</sub>
-
+  <sub>Built by <a href="https://github.com/zema-tech">zema-tech</a> · MIT License · One gateway. Every tool. On your machine.</sub>
 </div>
