@@ -1,6 +1,6 @@
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-const state = { health: null, tools: [], selectedTool: null, category: "all", toastTimer: null, activity: [] };
+const state = { health: null, tools: [], selectedTool: null, category: "all", toastTimer: null, activity: [], connections: {}, selectedApp: null };
 const pages = {
   overview: ["Overview", "Your MCP control plane"],
   integrations: ["Integration Hub", "Discover and configure integrations"],
@@ -32,14 +32,14 @@ const integrations = [
   { id: "docker", name: "Docker", category: "infrastructure", status: "available", hosting: "local", icon: "▣", description: "Opt-in only: Docker socket access is root-equivalent." },
   { id: "kubernetes", name: "Kubernetes", category: "infrastructure", status: "available", hosting: "local", icon: "⎈", description: "Opt-in with a read-only, minimal-RBAC identity." },
   { id: "sentry", name: "Sentry", category: "development", status: "available", hosting: "local", icon: "◉", description: "Official Sentry MCP via the Sentry CLI." },
-  { id: "linear", name: "Linear", category: "productivity", status: "planned", hosting: "remote", icon: "◐", description: "Vendor-hosted, read-only endpoint. Needs Streamable HTTP + OAuth." },
-  { id: "google-calendar", name: "Google Calendar", category: "productivity", status: "planned", hosting: "remote", icon: "▦", description: "Vendor-hosted. Needs your Google Cloud project and OAuth." },
-  { id: "airtable", name: "Airtable", category: "productivity", status: "planned", hosting: "remote", icon: "▩", description: "Vendor-hosted, read scopes by default. Needs Streamable HTTP + OAuth." },
-  { id: "supabase", name: "Supabase", category: "database", status: "planned", hosting: "remote", icon: "⚡", description: "Vendor-hosted, read-only and project-scoped by default." },
-  { id: "vercel", name: "Vercel", category: "development", status: "planned", hosting: "remote", icon: "▲", description: "Vendor-hosted, no read-only mode. Needs Streamable HTTP + OAuth." },
-  { id: "cloudflare", name: "Cloudflare", category: "infrastructure", status: "planned", hosting: "remote", icon: "☁", description: "Vendor-hosted API access. Execute tool always needs approval." },
-  { id: "gitlab", name: "GitLab", category: "development", status: "planned", hosting: "remote", icon: "◆", description: "Built into the GitLab instance. Needs Streamable HTTP + OAuth." },
-  { id: "jira", name: "Jira", category: "productivity", status: "planned", hosting: "remote", icon: "▧", description: "Atlassian-hosted. Delete/manage tools off by default." },
+  { id: "linear", name: "Linear", category: "productivity", status: "available", hosting: "remote", icon: "◐", description: "Vendor-hosted, read-only endpoint. Connect with OAuth." },
+  { id: "google-calendar", name: "Google Calendar", category: "productivity", status: "available", hosting: "remote", icon: "▦", description: "Vendor-hosted. Needs your Google Cloud project and OAuth." },
+  { id: "airtable", name: "Airtable", category: "productivity", status: "available", hosting: "remote", icon: "▩", description: "Vendor-hosted, read scopes by default. Connect with OAuth." },
+  { id: "supabase", name: "Supabase", category: "database", status: "available", hosting: "remote", icon: "⚡", description: "Vendor-hosted, read-only and project-scoped by default." },
+  { id: "vercel", name: "Vercel", category: "development", status: "available", hosting: "remote", icon: "▲", description: "Vendor-hosted, no read-only mode. OAuth needs a CIMD URL." },
+  { id: "cloudflare", name: "Cloudflare", category: "infrastructure", status: "available", hosting: "remote", icon: "☁", description: "Vendor-hosted API access. Execute tool always needs approval." },
+  { id: "gitlab", name: "GitLab", category: "development", status: "available", hosting: "remote", icon: "◆", description: "Built into the GitLab instance. Connect with OAuth." },
+  { id: "jira", name: "Jira", category: "productivity", status: "available", hosting: "remote", icon: "▧", description: "Atlassian-hosted. Delete/manage tools off by default." },
 ];
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -151,10 +151,123 @@ function renderIntegrations() {
   $("#catalog-count").textContent = list.length;
   $("#integration-grid").innerHTML = list.map((item) => {
     const connected = connectedIntegration(item.id);
-    const status = connected ? "CONNECTED" : item.status === "integrated" ? "INTEGRATED" : item.status === "planned" ? "PLANNED" : "AVAILABLE";
-    const statusClass = connected ? "connected" : item.status;
-    return '<article class="integration-card"><div class="integration-card-top"><span class="app-logo">' + escapeHTML(item.icon) + '</span><span class="app-status ' + statusClass + '">' + status + '</span></div><h3>' + escapeHTML(item.name) + '</h3><p>' + escapeHTML(item.description) + '</p><div class="integration-card-foot"><span>' + escapeHTML(item.category.toUpperCase() + " · " + (item.hosting || "local").toUpperCase()) + '</span><button type="button" data-setup-app="' + escapeHTML(item.id) + '">Setup guide ↗</button></div></article>';
+    const linked = !!connectionFor(item.id)?.linked;
+    const status = connected ? "CONNECTED" : linked ? "LINKED" : item.status === "integrated" ? "INTEGRATED" : item.status === "planned" ? "PLANNED" : "AVAILABLE";
+    const statusClass = connected || linked ? "connected" : item.status;
+    return '<article class="integration-card"><div class="integration-card-top"><span class="app-logo">' + escapeHTML(item.icon) + '</span><span class="app-status ' + statusClass + '">' + status + '</span></div><h3>' + escapeHTML(item.name) + '</h3><p>' + escapeHTML(item.description) + '</p><div class="integration-card-foot"><span>' + escapeHTML(item.category.toUpperCase() + " · " + (item.hosting || "local").toUpperCase()) + '</span><button type="button" data-connect-app="' + escapeHTML(item.id) + '">' + (linked || connected ? "Gestisci" : "Collega") + ' ↗</button></div></article>';
   }).join("") || '<div class="empty-state"><strong>No integrations found</strong><p>Try a different search or category.</p></div>';
+}
+
+async function loadConnections() {
+  try {
+    const data = await api("/connections");
+    state.connections = Object.fromEntries((data.connections || []).map((c) => [c.appId, c]));
+  } catch { state.connections = {}; }
+  renderIntegrations();
+  if (state.selectedApp) renderConnectPanel(state.selectedApp);
+}
+function connectionFor(id) { return state.connections[id]; }
+function renderConnectPanel(id) {
+  const panel = $("#connect-panel");
+  const item = integrations.find((i) => i.id === id);
+  const conn = connectionFor(id);
+  if (!item || !conn) {
+    panel.classList.add("hidden");
+    panel.innerHTML = '<div class="empty-state compact"><strong>Gateway non raggiungibile</strong><p>Inserisci la chiave del gateway nella barra in alto, poi riprova: il pannello di collegamento legge lo stato da /connections.</p></div>';
+    if (item) panel.classList.remove("hidden");
+    return;
+  }
+  state.selectedApp = id;
+  const envKeys = [...new Set((conn.requirements || []).flatMap((r) => r.envKeys || []))];
+  const saved = new Set(conn.credentialKeys || []);
+  const last = conn.lastTest;
+  const statusLine = conn.linked
+    ? "Collegato" + (conn.expiresAt ? " · token scade " + new Date(conn.expiresAt).toLocaleString() : "")
+    : "Non collegato";
+  const testLine = last
+    ? (last.ok ? "Ultima prova: riuscita, " + last.toolCount + " tool (" + (last.tools || []).slice(0, 8).join(", ") + ")" : "Ultima prova: fallita — " + last.error)
+    : "Nessuna prova di connessione ancora: la prova fa solo initialize + tools/list, non chiama mai un tool.";
+  let body = "";
+  if (conn.authKind === "oauth") {
+    body =
+      '<p class="connect-note">Login OAuth dal browser. Controlla bene <strong>con quale account</strong> stai autorizzando nella pagina del provider: per le prove usa un account secondario. Scope richiesti: <code>' + escapeHTML((conn.oauthScopes || []).join(" ") || "preset del provider") + '</code>.</p>' +
+      (conn.oauthClient === "own" ? '<label class="field-label">Client ID OAuth (tuo progetto)</label><input class="form-input" id="connect-client-id" autocomplete="off"><label class="field-label">Client secret</label><input class="form-input" id="connect-client-secret" type="password" autocomplete="off">' : '') +
+      (conn.oauthClient === "cimd" ? '<p class="connect-note">Questo provider richiede un Client ID Metadata Document: imposta OMNIMCP_OAUTH_CLIENT_METADATA_URL sul gateway prima di collegare.</p>' : '') +
+      '<details class="connect-details"><summary>Il provider non supporta la registrazione automatica?</summary><label class="field-label">Client ID proprio</label><input class="form-input" id="connect-client-id-alt" autocomplete="off"><label class="field-label">Client secret</label><input class="form-input" id="connect-client-secret-alt" type="password" autocomplete="off"></details>' +
+      '<button type="button" class="button button-primary full-width" data-connect-action="oauth">' + (conn.linked ? "Riautorizza con OAuth" : "Collega con OAuth") + ' <span>↗</span></button>';
+  } else if (envKeys.length) {
+    body = envKeys.map((key) =>
+      '<label class="field-label" for="connect-env-' + escapeHTML(key) + '">' + escapeHTML(key) + (saved.has(key) ? ' <small>già salvata cifrata — lascia vuoto per tenerla</small>' : '') + '</label>' +
+      '<input class="form-input" id="connect-env-' + escapeHTML(key) + '" data-env-key="' + escapeHTML(key) + '" type="password" autocomplete="off" spellcheck="false" placeholder="' + (saved.has(key) ? "••••••••" : "Incolla il valore") + '">'
+    ).join("") +
+      '<p class="connect-note">I valori vanno solo al gateway locale, vengono salvati cifrati (AES-256-GCM) e non vengono mai restituiti a questa pagina.</p>' +
+      '<button type="button" class="button button-primary full-width" data-connect-action="api-key">' + (conn.status === "planned" ? "Salva credenziali" : "Salva e prova connessione") + '</button>';
+  } else {
+    body = '<p class="connect-note">Questo server non richiede credenziali: puoi provare subito la connessione.</p>' +
+      '<button type="button" class="button button-primary full-width" data-connect-action="test">Prova connessione</button>';
+  }
+  if (conn.optIn) {
+    body += '<label class="connect-confirm"><input type="checkbox" id="connect-optin"> Capisco: questo server è opt-in (pericoloso o sessione personale) e confermo di avviarlo per la prova.</label>';
+  }
+  if (conn.status === "planned") {
+    body += '<p class="connect-note">Installazione da sorgente: puoi salvare le credenziali, ma OmniMCP non può ancora avviare questo server.</p>';
+  }
+  panel.innerHTML =
+    '<div class="panel-heading"><div><span class="section-kicker">COLLEGA SERVER</span><h3>' + escapeHTML(conn.name) + '</h3></div>' +
+    '<span class="app-status ' + (conn.linked ? "connected" : conn.status) + '">' + escapeHTML(statusLine.toUpperCase()) + '</span></div>' +
+    '<p class="connect-desc">' + escapeHTML(conn.description) + '</p>' +
+    '<p class="connect-meta">' + escapeHTML(conn.hosting.toUpperCase() + " · " + conn.authKind.toUpperCase() + (conn.endpoint ? " · " + conn.endpoint : "")) + '</p>' +
+    body +
+    '<p class="connect-test" id="connect-test-line">' + escapeHTML(testLine) + '</p>' +
+    '<div class="connect-actions">' +
+    (conn.linked ? '<button type="button" class="button button-outline" data-connect-action="test">Prova connessione</button><button type="button" class="button button-quiet" data-connect-action="disconnect">Scollega e cancella segreti</button>' : '') +
+    '<button type="button" class="button button-quiet" data-connect-action="close">Chiudi</button></div>';
+  panel.classList.remove("hidden");
+  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+async function connectAction(action) {
+  const id = state.selectedApp;
+  if (!id) return;
+  const confirmOptIn = !!$("#connect-optin")?.checked;
+  try {
+    if (action === "close") { $("#connect-panel").classList.add("hidden"); state.selectedApp = null; return; }
+    if (action === "oauth") {
+      const clientId = ($("#connect-client-id")?.value || $("#connect-client-id-alt")?.value || "").trim();
+      const clientSecret = ($("#connect-client-secret")?.value || $("#connect-client-secret-alt")?.value || "").trim();
+      const data = await api("/connections/" + encodeURIComponent(id) + "/oauth/start", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId: clientId || undefined, clientSecret: clientSecret || undefined }),
+      });
+      if (data.authorizationUrl) { window.location.href = data.authorizationUrl; return; }
+      toast(data.test?.ok ? "Collegato: " + data.test.toolCount + " tool" : "Autorizzato, prova da rifare");
+    } else if (action === "api-key") {
+      const secrets = {};
+      $$("[data-env-key]").forEach((input) => { if (input.value.trim()) secrets[input.dataset.envKey] = input.value.trim(); input.value = ""; });
+      const data = await api("/connections/" + encodeURIComponent(id) + "/api-key", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ secrets, confirmOptIn }),
+      });
+      toast(data.test?.ok ? "Collegato: " + data.test.toolCount + " tool" : "Salvato cifrato. Prova: " + (data.test?.error || "da rifare"), !data.test?.ok);
+      logActivity("▦", id, data.test?.ok ? "Connection probe ok" : "Credentials saved, probe failed", !!data.test?.ok);
+    } else if (action === "test") {
+      const data = await api("/connections/" + encodeURIComponent(id) + "/test", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmOptIn }),
+      });
+      toast(data.test?.ok ? "Connessione ok: " + data.test.toolCount + " tool" : "Prova fallita: " + data.test?.error, !data.test?.ok);
+    } else if (action === "disconnect") {
+      await api("/connections/" + encodeURIComponent(id) + "/disconnect", { method: "POST" });
+      toast("Scollegato: segreti cancellati");
+      logActivity("▦", id, "Disconnected, secrets deleted");
+    }
+    await loadConnections();
+    await loadHealth();
+    renderIntegrations();
+  } catch (error) {
+    toast(error.message, true);
+    const line = $("#connect-test-line");
+    if (line) line.textContent = error.message;
+  }
 }
 function shellQuote(value) { return "'" + String(value).replace(/'/g, "'\\''") + "'"; }
 function makeLocalCommand() {
@@ -260,7 +373,7 @@ async function executeSelectedTool() {
 function bindEvents() {
   $$("[data-view]").forEach((button) => button.addEventListener("click", () => goTo(button.dataset.view)));
   $$("[data-jump]").forEach((button) => button.addEventListener("click", () => goTo(button.dataset.jump)));
-  $("#refresh-button").addEventListener("click", async () => { await loadHealth(); await loadTools(); renderIntegrations(); logActivity("↻", "Runtime refreshed", state.health ? state.tools.length + " tools discovered" : "Gateway unavailable", !!state.health); toast("Runtime refreshed"); });
+  $("#refresh-button").addEventListener("click", async () => { await loadHealth(); await loadTools(); await loadConnections(); renderIntegrations(); logActivity("↻", "Runtime refreshed", state.health ? state.tools.length + " tools discovered" : "Gateway unavailable", !!state.health); toast("Runtime refreshed"); });
   $("#servers-refresh").addEventListener("click", loadHealth);
   $("#integration-search").addEventListener("input", renderIntegrations);
   $$("#integration-filters [data-category]").forEach((button) => button.addEventListener("click", () => {
@@ -269,10 +382,14 @@ function bindEvents() {
     renderIntegrations();
   }));
   $("#integration-grid").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-setup-app]");
+    const button = event.target.closest("[data-connect-app]");
     if (!button) return;
-    const id = button.dataset.setupApp;
-    copyText("omnimcp setup " + id + "\nomnimcp host -- --apps " + id + " --connect");
+    state.selectedApp = button.dataset.connectApp;
+    renderConnectPanel(state.selectedApp);
+  });
+  $("#connect-panel").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-connect-action]");
+    if (button) connectAction(button.dataset.connectAction);
   });
   $("#make-local-command").addEventListener("click", makeLocalCommand);
   $("#make-remote-command").addEventListener("click", makeRemoteCommand);
@@ -287,7 +404,7 @@ function bindEvents() {
   $("#copy-schema").addEventListener("click", () => { if (state.selectedTool) copyText(JSON.stringify(state.selectedTool.inputSchema || {}, null, 2)); });
   $("#copy-health").addEventListener("click", () => { if (state.health) copyText(JSON.stringify(state.health, null, 2)); });
   $("#toggle-key").addEventListener("click", () => { const input = $("#api-key"); input.type = input.type === "password" ? "text" : "password"; });
-  $("#api-key").addEventListener("keydown", (event) => { if (event.key === "Enter") { loadTools(); toast("Refreshing authenticated tools"); } });
+  $("#api-key").addEventListener("keydown", (event) => { if (event.key === "Enter") { loadTools(); loadConnections(); toast("Refreshing authenticated tools"); } });
   document.addEventListener("click", (event) => {
     const button = event.target.closest("[data-copy]");
     if (button) copyText(button.dataset.copy);
@@ -302,6 +419,7 @@ async function init() {
   goTo(location.hash.slice(1) || "overview");
   await loadHealth();
   await loadTools();
+  await loadConnections();
   renderIntegrations();
 }
 init();

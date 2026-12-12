@@ -104,11 +104,11 @@ describe("catalog", () => {
     }
   });
 
-  it("remotes are planned, http-declared and never launched; planned locals too", () => {
+  it("remotes are available OAuth entries; planned locals never launch", () => {
     for (const app of Object.values(APP_CATALOG)) {
       assert.ok(app.defaultApproval, `${app.id} needs defaultApproval`);
       if (app.hosting === "remote") {
-        assert.equal(app.status, "planned", `${app.id} remote must be planned`);
+        assert.equal(app.status, "available", `${app.id} remote status`);
         assert.ok(app.endpoint?.startsWith("https://"), `${app.id} endpoint`);
         assert.equal(app.server?.transport, "http", `${app.id} transport`);
       }
@@ -116,19 +116,20 @@ describe("catalog", () => {
     const planned = Object.values(APP_CATALOG)
       .filter((a) => a.status === "planned")
       .map((a) => a.id);
+    assert.deepEqual(planned.sort(), ["spotify", "telegram"]);
     const resolved = resolveApps(planned);
     assert.equal(resolved.apps.length, planned.length);
     assert.equal(resolved.servers.length, 0, "planned apps must not launch");
   });
 
-  it("connectServer refuses Streamable HTTP instead of speaking SSE", async () => {
+  it("connectServer refuses Streamable HTTP without stored credentials", async () => {
     await assert.rejects(
       connectServer({
         name: "linear",
         url: "https://mcp.linear.app/mcp/readonly",
         transport: "http",
       }),
-      /Streamable HTTP.*not support|does not support yet/,
+      /not connected yet|OAuth/,
     );
   });
 });

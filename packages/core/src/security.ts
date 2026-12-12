@@ -86,8 +86,11 @@ export function effectiveToolPolicy(
 }
 
 /** Strip secret-looking keys from objects returned to agents */
+// Match secret-bearing key names without eating lookalikes such as
+// "authorizationUrl" (a public redirect URL the UI must receive).
 const SECRET_KEY =
-  /(token|secret|password|api[_-]?key|authorization|credential|private)/i;
+  /(token|secret|password|credential)$/i;
+const SECRET_KEY_EXACT = /^(authorization|api[_-]?key|private[_-]?key)$/i;
 
 export function redactSecrets<T>(value: T): T {
   if (value === null || value === undefined) return value;
@@ -97,7 +100,10 @@ export function redactSecrets<T>(value: T): T {
   if (typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = SECRET_KEY.test(k) ? "[REDACTED]" : redactSecrets(v);
+      out[k] =
+        SECRET_KEY.test(k) || SECRET_KEY_EXACT.test(k)
+          ? "[REDACTED]"
+          : redactSecrets(v);
     }
     return out as T;
   }

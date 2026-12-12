@@ -24,6 +24,10 @@ import type { ApprovalQueue } from "./approvals.js";
 import { needsApproval, ApprovalRequiredError } from "./approvals.js";
 import type { ApprovalPolicy } from "./approvals.js";
 import { tryServeStatic } from "./static-ui.js";
+import {
+  ConnectionService,
+  ConnectionError,
+} from "./connections.js";
 
 export interface GatewayOptions {
   host?: string;
@@ -46,6 +50,8 @@ export interface GatewayOptions {
   defaultApprovalPolicy?: ApprovalPolicy;
   /** Directory with index.html (OmniMCP UI) */
   staticDir?: string;
+  /** Catalog connect flow (OAuth/API key). Requires userId. */
+  connections?: ConnectionService;
 }
 
 export interface GatewayStatus {
@@ -141,6 +147,7 @@ export class McpGateway {
       userId: opts.userId,
       defaultApprovalPolicy: opts.defaultApprovalPolicy ?? "risky",
       staticDir: opts.staticDir,
+      connections: opts.connections,
       maxBodyBytes: opts.maxBodyBytes ?? 1024 * 1024,
       rateLimitPerMinute: opts.rateLimitPerMinute ?? 300,
     };
@@ -167,6 +174,24 @@ export class McpGateway {
     void this.refresh();
   }
 
+  /** Adopt a freshly probed connection, replacing any same-name server. */
+  async addServer(server: ConnectedServer): Promise<void> {
+    const old = this.servers.filter((s) => s.name === server.name);
+    this.servers = [
+      ...this.servers.filter((s) => s.name !== server.name),
+      server,
+    ];
+    await Promise.allSettled(old.map((s) => s.close()));
+    await this.refresh();
+  }
+
+  async removeServer(name: string): Promise<void> {
+    const old = this.servers.filter((s) => s.name === name);
+    this.servers = this.servers.filter((s) => s.name !== name);
+    await Promise.allSettled(old.map((s) => s.close()));
+    await this.refresh();
+  }
+
   async refresh(): Promise<LiveTool[]> {
     let tools = await listLiveTools(this.servers);
     if (this.opts.allowedTools?.length) {
@@ -190,6 +215,57 @@ export class McpGateway {
       authRequired: this.opts.requireAuth,
       ui: !!this.opts.staticDir,
     };
+  }
+
+
+  private connectionService(): ConnectionService {
+    if (!this.opts.connections || !this.opts.userId) {
+      throw new HttpError(
+        409,
+        "catalog connections are not configured on this gateway (needs ConnectionService + userId)",
+      );
+    }
+    return this.opts.connections;
+  }
+
+  private oauthRedirectUri(): string {
+    const boundPort = this.http?.listening
+      ? (this.http.address() as { port: number }).port
+      : this.opts.port;
+    return `http://127.0.0.1:${boundPort}/oauth/callback`;
+  }
+
+  /** Probe (initialize + tools/list) and adopt the live server on success. */
+  private async probeAndAdopt(appId: string, confirmOptIn?: boolean) {
+    const service = this.connectionService();
+    const { test, server } = await service.testConnection({
+      userId: this.opts.userId!,
+      appId,
+      confirmOptIn,
+      keep: true,
+    });
+    if (test.ok && server) await this.addServer(server);
+    return test;
+  }
+
+  private callbackPage(
+    req: IncomingMessage,
+    res: ServerResponse,
+    ok: boolean,
+    title: string,
+    detail: string,
+  ) {
+    const esc = (v: string) =>
+      v.replace(/[&<>"']/g, (c) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+      );
+    const html = `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OmniMCP · ${esc(title)}</title><style>body{font-family:system-ui,sans-serif;background:#090b14;color:#e8eaf2;display:grid;place-items:center;min-height:100vh;margin:0}main{max-width:34rem;padding:2rem;text-align:center}a{color:#8ab4ff}</style></head><body><main><h1>${ok ? "✓" : "✗"} ${esc(title)}</h1><p>${esc(detail)}</p><p><a href="/#integrations">Torna al catalogo OmniMCP</a></p></main></body></html>`;
+    res.writeHead(ok ? 200 : 400, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
+    });
+    res.end(html);
   }
 
   private auth(req: IncomingMessage): boolean {
@@ -406,7 +482,7 @@ export class McpGateway {
         }
         res.writeHead(204, {
           "Access-Control-Allow-Origin": origin,
-          "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+          "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
           "Access-Control-Allow-Headers":
             "Content-Type, Authorization, X-Api-Key",
           Vary: "Origin",
@@ -435,12 +511,53 @@ export class McpGateway {
       const isApiPath =
         apiPaths.includes(url.pathname) ||
         url.pathname === "/approvals" ||
-        url.pathname.startsWith("/approvals/");
+        url.pathname.startsWith("/approvals/") ||
+        url.pathname === "/connections" ||
+        url.pathname.startsWith("/connections/") ||
+        url.pathname === "/oauth/callback";
       const isPublicAsset =
         this.opts.staticDir &&
         !isApiPath &&
         tryServeStatic(req, res, this.opts.staticDir);
       if (isPublicAsset) return;
+
+      // OAuth callback: no gateway key in the browser redirect; the
+      // one-time, short-lived state is the credential. Rate limit applies.
+      if (req.method === "GET" && url.pathname === "/oauth/callback") {
+        if (this.rateLimited(req)) {
+          this.callbackPage(req, res, false, "Troppi tentativi", "Riprova tra un minuto dal catalogo.");
+          return;
+        }
+        try {
+          const service = this.connectionService();
+          const { appId } = await service.finishOAuth({
+            code: url.searchParams.get("code") ?? undefined,
+            state: url.searchParams.get("state") ?? undefined,
+            error: url.searchParams.get("error") ?? undefined,
+            errorDescription:
+              url.searchParams.get("error_description") ?? undefined,
+          });
+          const test = await this.probeAndAdopt(appId);
+          this.callbackPage(
+            req,
+            res,
+            test.ok,
+            test.ok ? "Collegato" : "Login riuscito, prova fallita",
+            test.ok
+              ? `${appId}: connessione verificata, ${test.toolCount} tool disponibili.`
+              : `${appId}: token salvati cifrati, ma la prova di connessione è fallita: ${test.error}`,
+          );
+        } catch (e) {
+          this.callbackPage(
+            req,
+            res,
+            false,
+            "Collegamento non riuscito",
+            e instanceof Error ? e.message : String(e),
+          );
+        }
+        return;
+      }
 
       if (this.rateLimited(req)) {
         this.json(req, res, 429, { error: "rate limit exceeded" });
@@ -453,6 +570,101 @@ export class McpGateway {
       }
 
       try {
+
+        if (url.pathname === "/connections" && req.method === "GET") {
+          const service = this.connectionService();
+          this.json(req, res, 200, {
+            connections: service.list(this.opts.userId!),
+          });
+          return;
+        }
+
+        const connMatch = url.pathname.match(
+          /^\/connections\/([^/]+)(?:\/(api-key|oauth\/start|test|disconnect))?$/,
+        );
+        if (connMatch) {
+          const service = this.connectionService();
+          const userId = this.opts.userId!;
+          const appId = decodeURIComponent(connMatch[1]);
+          const action = connMatch[2];
+          try {
+            if (!action && req.method === "GET") {
+              this.json(req, res, 200, {
+                connection: service.info(userId, appId),
+              });
+              return;
+            }
+            if (action === "disconnect" && (req.method === "POST" || req.method === "DELETE")) {
+              const connection = service.disconnect(userId, appId);
+              await this.removeServer(appId);
+              this.json(req, res, 200, { ok: true, connection });
+              return;
+            }
+            if (req.method === "POST" && action) {
+              const body = parseJsonBody(
+                await readBody(req, this.opts.maxBodyBytes),
+              ) as Record<string, unknown>;
+              if (action === "api-key") {
+                const secrets = (body.secrets ?? {}) as Record<string, string>;
+                service.linkApiKey({ userId, appId, secrets });
+                const test = await this.probeAndAdopt(
+                  appId,
+                  body.confirmOptIn === true,
+                );
+                this.json(req, res, 200, {
+                  ok: true,
+                  connection: service.info(userId, appId),
+                  test,
+                });
+                return;
+              }
+              if (action === "oauth/start") {
+                const started = await service.startOAuth({
+                  userId,
+                  appId,
+                  redirectUri: this.oauthRedirectUri(),
+                  clientId:
+                    typeof body.clientId === "string" ? body.clientId : undefined,
+                  clientSecret:
+                    typeof body.clientSecret === "string"
+                      ? body.clientSecret
+                      : undefined,
+                });
+                const test = started.authorized
+                  ? await this.probeAndAdopt(appId)
+                  : undefined;
+                this.json(req, res, 200, {
+                  ok: true,
+                  ...started,
+                  connection: service.info(userId, appId),
+                  test,
+                });
+                return;
+              }
+              if (action === "test") {
+                const test = await this.probeAndAdopt(
+                  appId,
+                  body.confirmOptIn === true,
+                );
+                this.json(req, res, 200, {
+                  ok: test.ok,
+                  connection: service.info(userId, appId),
+                  test,
+                });
+                return;
+              }
+            }
+          } catch (e) {
+            if (e instanceof ConnectionError) {
+              this.json(req, res, e.status, { error: e.message });
+              return;
+            }
+            throw e;
+          }
+          this.json(req, res, 405, { error: "method not allowed" });
+          return;
+        }
+
         if (req.method === "GET" && url.pathname === this.opts.healthPath) {
           this.json(req, res, 200, this.status());
           return;
@@ -581,6 +793,7 @@ export class McpGateway {
             this.opts.executePath,
             this.opts.mcpPath,
             "/approvals",
+            "/connections",
           ],
         });
       } catch (e) {
@@ -604,6 +817,9 @@ export class McpGateway {
   }
 
   async stop(): Promise<void> {
+    const servers = this.servers;
+    this.servers = [];
+    await Promise.allSettled(servers.map((s) => s.close()));
     if (!this.http) return;
     await new Promise<void>((resolve, reject) => {
       this.http!.close((err) => (err ? reject(err) : resolve()));

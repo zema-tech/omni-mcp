@@ -16,8 +16,9 @@ export type AppStatus = "integrated" | "planned" | "available";
 
 /**
  * Where the MCP server runs. "remote" entries are hosted by the vendor and
- * reached over Streamable HTTP + OAuth: they are catalogued honestly as
- * planned until that transport exists in the core, never as self-hosted.
+ * reached over Streamable HTTP + OAuth from the catalog connect flow.
+ * They are never described as self-hosted, and none is claimed live-proven
+ * until connected with a real (secondary) account.
  */
 export type AppHosting = "local" | "remote";
 
@@ -32,8 +33,15 @@ export interface AppDefinition {
   omniMcpServer?: string;
   /** npm/PyPI package used when launching via npx/uvx (official / community MCP) */
   officialPackage?: string;
-  /** Hosted MCP endpoint for remote entries (not yet executable, see AppHosting) */
+  /** Hosted MCP endpoint for remote entries */
   endpoint?: string;
+  /** Minimal OAuth scopes requested at consent (read-only where offered) */
+  oauthScopes?: string[];
+  /**
+   * "own" = vendor needs your own OAuth client (no dynamic registration);
+   * "cimd" = vendor needs a Client ID Metadata Document URL.
+   */
+  oauthClient?: "own" | "cimd";
   /** Upstream project URL for source-installed or community servers */
   upstream?: string;
   /** Dangerous or personal-session server: enable explicitly, never by default */
@@ -811,7 +819,7 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     ],
   },
 
-  // ─── Hosted remote servers (planned: need Streamable HTTP + OAuth) ──
+  // ─── Hosted remote servers (Streamable HTTP + OAuth from the catalog) ──
   // Catalogued honestly as vendor-hosted, never self-hosted. Tool names
   // only where verified; the rest come from tools/list at runtime.
 
@@ -819,11 +827,12 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     id: "linear",
     name: "Linear",
     category: "productivity",
-    status: "planned",
+    status: "available",
     hosting: "remote",
     description:
       "Official Linear MCP, vendor-hosted (read-only endpoint by default). Tool schemas come from tools/list at runtime.",
     endpoint: "https://mcp.linear.app/mcp/readonly",
+    oauthScopes: ["read"],
     defaultApproval: "risky",
     accountRequirements: [
       {
@@ -846,11 +855,17 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     id: "google-calendar",
     name: "Google Calendar",
     category: "productivity",
-    status: "planned",
+    status: "available",
     hosting: "remote",
     description:
       "Official Google Calendar MCP, vendor-hosted. Needs your own Google Cloud project and OAuth client.",
     endpoint: "https://calendarmcp.googleapis.com/mcp/v1",
+    oauthClient: "own",
+    oauthScopes: [
+      "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+      "https://www.googleapis.com/auth/calendar.events.freebusy",
+      "https://www.googleapis.com/auth/calendar.events.readonly",
+    ],
     defaultApproval: "risky",
     accountRequirements: [
       {
@@ -884,11 +899,17 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     id: "airtable",
     name: "Airtable",
     category: "productivity",
-    status: "planned",
+    status: "available",
     hosting: "remote",
     description:
       "Official Airtable MCP, vendor-hosted. Read-only scopes by default; full tool list from tools/list at runtime.",
     endpoint: "https://mcp.airtable.com/mcp",
+    oauthScopes: [
+      "data.records:read",
+      "schema.bases:read",
+      "data.recordComments:read",
+      "workspacesAndBases:read",
+    ],
     defaultApproval: "risky",
     accountRequirements: [
       {
@@ -915,7 +936,7 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     id: "supabase",
     name: "Supabase",
     category: "database",
-    status: "planned",
+    status: "available",
     hosting: "remote",
     description:
       "Official Supabase MCP, vendor-hosted. Default read-only and project-scoped; never point it at production casually.",
@@ -951,11 +972,12 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     id: "vercel",
     name: "Vercel",
     category: "development",
-    status: "planned",
+    status: "available",
     hosting: "remote",
     description:
       "Official Vercel MCP, vendor-hosted, no read-only mode: containment is OmniMCP's job. Needs a Client ID Metadata Document to connect.",
     endpoint: "https://mcp.vercel.com",
+    oauthClient: "cimd",
     defaultApproval: "always",
     accountRequirements: [
       {
@@ -978,7 +1000,7 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     id: "cloudflare",
     name: "Cloudflare",
     category: "infrastructure",
-    status: "planned",
+    status: "available",
     hosting: "remote",
     description:
       "Official Cloudflare API MCP, vendor-hosted, read-only permission preset by default. Its execute tool runs JS against the whole Cloudflare API.",
@@ -1010,11 +1032,12 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     id: "gitlab",
     name: "GitLab",
     category: "development",
-    status: "planned",
+    status: "available",
     hosting: "remote",
     description:
       "Official GitLab MCP built into the instance (self-managed instance = your host). Replace the endpoint host with your instance; no native read-only, use tool allowlists and a low role.",
     endpoint: "https://gitlab.com/api/v4/mcp",
+    oauthScopes: ["mcp"],
     defaultApproval: "risky",
     accountRequirements: [
       {
@@ -1044,11 +1067,12 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     id: "jira",
     name: "Jira",
     category: "productivity",
-    status: "planned",
+    status: "available",
     hosting: "remote",
     description:
       "Atlassian Rovo MCP, vendor-hosted. Delete/manage tools stay off unless an admin enables them.",
     endpoint: "https://mcp.atlassian.com/v2/mcp",
+    oauthScopes: ["read:jira:agent-interface", "search:jira:agent-interface"],
     defaultApproval: "risky",
     accountRequirements: [
       {
@@ -1096,9 +1120,10 @@ export function resolveApps(appIds: string[]): {
       continue;
     }
     apps.push(def);
-    // Planned entries (hosted remotes awaiting Streamable HTTP + OAuth,
-    // source-installed locals) are discoverable but never launched.
-    if (def.server && def.status !== "planned" && def.server.transport !== "http") {
+    // Planned entries (source-installed locals) are discoverable but never
+    // launched. Remote http entries resolve too: connectServer refuses
+    // them until OAuth tokens are stored, with a clear error.
+    if (def.server && def.status !== "planned") {
       servers.push({ ...def.server, env: { ...def.server.env } });
     }
     if (def.tools) tools.push(...def.tools);

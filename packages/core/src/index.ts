@@ -50,6 +50,7 @@ import {
   redactSecrets,
 } from "./security.js";
 import { OAuthStateStore } from "./oauth-state.js";
+import { ConnectionService } from "./connections.js";
 import type { MCPServerConfig } from "./types.js";
 
 export type { MCPServerConfig } from "./types.js";
@@ -104,6 +105,13 @@ export {
   redactSecrets,
 } from "./security.js";
 export { OAuthStateStore } from "./oauth-state.js";
+export { ConnectionService, ConnectionError } from "./connections.js";
+export type {
+  ConnectionInfo,
+  ConnectionTest,
+  ConnectionAuthKind,
+  ConnectionServiceOptions,
+} from "./connections.js";
 export { dataDir, defaultPath } from "./persist.js";
 
 export interface SessionOptions {
@@ -208,6 +216,11 @@ export class OmniMCP {
     return this.auth;
   }
 
+  /** Catalog connect flow sharing this instance's account store. */
+  connectionService(): ConnectionService {
+    return new ConnectionService({ accounts: this.accounts });
+  }
+
   getHub(): IntegrationHub {
     return this.hub;
   }
@@ -304,6 +317,15 @@ export class OmniMCP {
       catalogTools = catalogTools.filter((t) => allow.has(t.name));
     }
 
+    const connections = this.connectionService();
+    serverConfigs = serverConfigs.map((s) => {
+      if (s.transport !== "http") return s;
+      const app = resolved.apps.find((a) => a.id === s.name);
+      return app
+        ? { ...s, authProvider: connections.oauthProvider(userId, app.id) }
+        : s;
+    });
+
     let connected: ConnectedServer[] = [];
     let connectionErrors: { name: string; error: string }[] = [];
     const router = new ToolRouter();
@@ -331,6 +353,7 @@ export class OmniMCP {
         sessionId,
         userId,
         allowedTools: options.allowedTools ?? gwOpts.allowedTools,
+        connections: gwOpts.connections ?? connections,
         defaultApprovalPolicy: options.approvalPolicy ?? "risky",
       });
       gateway.attach(connected);

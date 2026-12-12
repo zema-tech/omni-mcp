@@ -139,11 +139,12 @@ non-secret allowlist like `PATH`/`HOME`), never the host environment.
 Source of truth: [registry/apps.json](registry/apps.json), kept in sync with
 `packages/core/src/catalog.ts` and the Control Center copy by a test.
 **Integrated** means a server lives in this monorepo. **Available** means a
-local catalog entry pointing at a pinned external MCP package — no OmniMCP
-server is bundled for it, you provide the credentials, and the new entries
-have not been run live yet. **Planned** means catalogued but not executable
-today: vendor-hosted remote servers wait for Streamable HTTP + OAuth in the
-core (they are not self-hosted), and Telegram/Spotify wait for a bundled
+catalog entry you can connect from the Control Center: local entries point at
+a pinned external MCP package (you provide the credentials), remote entries
+are vendor-hosted Streamable HTTP servers connected with OAuth (not
+self-hosted). Available entries have not been run live against real accounts
+yet — the connect flow is proven with local mocks. **Planned** means
+catalogued but not executable today: Telegram/Spotify wait for a bundled
 source install. Docker, Kubernetes, Playwright and Telegram are opt-in:
 socket/cluster/browser-profile/personal-session access is powerful, so
 enable them explicitly with least-privilege identities.
@@ -171,19 +172,54 @@ enable them explicitly with least-privilege identities.
 | Sentry | development | Available | local | `sentry mcp` (Sentry CLI) | `SENTRY_AUTH_TOKEN` or CLI login |
 | Telegram | communication | Planned, opt-in | local | community source install, read-only default | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_SESSION_STRING` |
 | Spotify | media | Planned | local | community source install, Premium | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` |
-| Linear | productivity | Planned | remote (vendor) | `https://mcp.linear.app/mcp/readonly` | OAuth (read) |
-| Google Calendar | productivity | Planned | remote (vendor) | `https://calendarmcp.googleapis.com/mcp/v1` | OAuth (own Google Cloud project) |
-| Airtable | productivity | Planned | remote (vendor) | `https://mcp.airtable.com/mcp` | OAuth/PAT (`:read` scopes) |
-| Supabase | database | Planned | remote (vendor) | `https://mcp.supabase.com/mcp?read_only=true` | OAuth (project-scoped) |
-| Vercel | development | Planned | remote (vendor) | `https://mcp.vercel.com` | OAuth (no read-only mode) |
-| Cloudflare | infrastructure | Planned | remote (vendor) | `https://mcp.cloudflare.com/mcp` | OAuth (read-only preset) |
-| GitLab | development | Planned | remote (per instance) | `https://<instance>/api/v4/mcp` | OAuth scope `mcp` |
-| Jira | productivity | Planned | remote (vendor) | `https://mcp.atlassian.com/v2/mcp` | OAuth |
+| Linear | productivity | Available | remote (vendor) | `https://mcp.linear.app/mcp/readonly` | OAuth (read) |
+| Google Calendar | productivity | Available | remote (vendor) | `https://calendarmcp.googleapis.com/mcp/v1` | OAuth (own Google Cloud project) |
+| Airtable | productivity | Available | remote (vendor) | `https://mcp.airtable.com/mcp` | OAuth/PAT (`:read` scopes) |
+| Supabase | database | Available | remote (vendor) | `https://mcp.supabase.com/mcp?read_only=true` | OAuth (project-scoped) |
+| Vercel | development | Available | remote (vendor) | `https://mcp.vercel.com` | OAuth (no read-only mode) |
+| Cloudflare | infrastructure | Available | remote (vendor) | `https://mcp.cloudflare.com/mcp` | OAuth (read-only preset) |
+| GitLab | development | Available | remote (per instance) | `https://<instance>/api/v4/mcp` | OAuth scope `mcp` |
+| Jira | productivity | Available | remote (vendor) | `https://mcp.atlassian.com/v2/mcp` | OAuth |
 
 
 Any other compatible MCP server can be registered through the Universal
 Connector (local stdio command or remote SSE URL) even if it is not in this
 catalog — see the CLI below.
+
+### Connecting from the catalog
+
+Click a server in the Control Center catalog. Remote servers start an OAuth
+login in your browser (check which account you are authorizing — use a
+secondary account for trials; read-only scopes are requested where the
+catalog declares them). Local servers ask for their declared API-key fields.
+Credentials are stored encrypted (AES-256-GCM) in the account store and are
+never returned to the browser. Right after linking, OmniMCP probes the
+connection with `initialize` + `tools/list` only — it never calls a tool —
+and reports the tool count. Disconnecting deletes the stored secrets.
+Opt-in servers (Docker, Kubernetes, Playwright, Telegram) require an
+explicit confirmation before the probe starts their process.
+
+Gateway endpoints (all behind the gateway key, except the OAuth callback,
+which is protected by a one-time, short-lived `state`):
+
+```text
+GET    /connections                      list catalog + link state (no secrets)
+GET    /connections/:appId               one entry
+POST   /connections/:appId/api-key       {secrets, confirmOptIn} -> save + probe
+POST   /connections/:appId/oauth/start   {clientId?, clientSecret?} -> authorizationUrl
+GET    /oauth/callback?code&state        provider redirect, then probe
+POST   /connections/:appId/test          {confirmOptIn} -> read-only probe
+POST   /connections/:appId/disconnect    delete stored secrets
+```
+
+OAuth uses discovery (protected-resource + authorization-server metadata),
+PKCE S256, one-time state, dynamic client registration when the provider
+supports it, and refresh tokens when issued. Providers without dynamic
+registration need your own OAuth client: Google Calendar requires your own
+Google Cloud project (register the loopback redirect URI the gateway uses),
+and Vercel requires a published Client ID Metadata Document
+(`OMNIMCP_OAUTH_CLIENT_METADATA_URL`). Pending OAuth flows live in gateway
+memory: restarting the gateway mid-login means starting the flow again.
 
 ---
 
@@ -274,9 +310,10 @@ const session = await omni.create("user_123", {
 });
 ```
 
-Remote URL connections use the MCP SDK's **SSE client transport** today.
-Streamable HTTP is on the roadmap, not in the code yet — make sure the
-endpoint you point at speaks SSE.
+Remote URL connections use the MCP SDK's **SSE client transport** for
+connector-registered servers. Catalog remote entries use **Streamable HTTP**
+with OAuth (see "Connecting from the catalog"); a Streamable HTTP connection
+without stored OAuth tokens or an explicit Authorization header is refused.
 
 ### CLI
 
@@ -292,9 +329,9 @@ GITHUB_PERSONAL_ACCESS_TOKEN=... node packages/cli/dist/index.js link github --u
 # or: printf %s "$TOKEN" | node packages/cli/dist/index.js link github --user local --secret-stdin GITHUB_PERSONAL_ACCESS_TOKEN
 ```
 
-Account linking, connector registration and session management live here and
-in the SDK. The Control Center generates these commands; it does not pretend
-to run them from the browser.
+Connector registration and session management live here and in the SDK.
+Account linking also works from the Control Center catalog (above); the CLI
+remains the scriptable path.
 
 ---
 
@@ -319,7 +356,7 @@ flowchart TB
 omni-mcp/
 ├── packages/
 │   ├── core/            # Sessions, catalog, hub, gateway, connector,
-│   │                    # accounts, vault, approvals, stdio/SSE transport
+│   │                    # accounts, vault, approvals, connections, stdio/SSE/Streamable HTTP
 │   ├── cli/             # omnimcp CLI: apps, link, session, connectors, host
 │   └── providers/       # Tool adapters: openai-agents, anthropic, generic
 ├── servers/
@@ -347,12 +384,15 @@ Deeper reading: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
   entries, only E2B Sandbox and Termux ship servers in this repo. The other
   local entries point at pinned external packages (not yet run live by us),
   Telegram and Spotify are source installs, and the 8 vendor-hosted remote
-  entries are planned until Streamable HTTP + OAuth land.
-- **SSE, not Streamable HTTP** for remote MCP connections today, which is
-  why the hosted remote catalog entries cannot connect yet.
-- **Administration is CLI/SDK.** Connector registration, account linking and
-  credential management have no browser API yet — by design, secrets do not
-  pass through the frontend.
+  entries connect over Streamable HTTP + OAuth — proven against local mocks,
+  not yet against real provider accounts. Tool names, scopes and consent
+  screens are whatever each provider actually serves.
+- **Some OAuth providers need your own client.** Dynamic registration is
+  used when offered; Google Calendar needs your own Google Cloud project and
+  Vercel needs a published Client ID Metadata Document. Providers that
+  reject the loopback redirect will fail with a clear error, not silently.
+- **Connector administration is CLI/SDK.** Catalog account linking has a
+  browser API (`/connections`); arbitrary connector registration does not.
 - **No approval queue in the UI yet.** Approval policies are enforced by the
   gateway and pending approvals are exposed via `GET /approvals` +
   `POST /approvals/:id/decide`, but the Control Center has no panel for them.
@@ -367,7 +407,8 @@ Deeper reading: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 
 ## 🗺️ Roadmap
 
-- [ ] Streamable HTTP transport alongside SSE
+- [x] Streamable HTTP transport + OAuth catalog connect flow (mock-proven)
+- [ ] Live connection trials with secondary accounts, one server at a time
 - [ ] Bundled servers for available catalog entries (Discord, Gmail first)
 - [ ] Approval queue and connector administration in the Control Center
 - [ ] Persisted observability: execution audit beyond the session log

@@ -5,6 +5,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { MCPServerConfig } from "./types.js";
 
 export interface ConnectedServer {
@@ -60,24 +61,125 @@ export function buildSubprocessEnv(
   return env;
 }
 
+const MAX_HTTP_BODY_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Fetch wrapper for remote MCP: hard timeout per request and a response
+ * size ceiling (declared or streamed), so a hostile or broken endpoint
+ * cannot hang the gateway or exhaust memory. SSE streams count too.
+ */
+export function limitedFetch(timeoutMs: number): typeof fetch {
+  return async (input, init) => {
+    const signal = AbortSignal.timeout(timeoutMs);
+    const res = await fetch(input, {
+      ...init,
+      signal: init?.signal
+        ? AbortSignal.any([init.signal, signal])
+        : signal,
+    });
+    const declared = Number(res.headers.get("content-length") ?? 0);
+    if (declared > MAX_HTTP_BODY_BYTES) {
+      await res.body?.cancel().catch(() => {});
+      throw new Error(
+        `MCP HTTP response too large (${declared} bytes > ${MAX_HTTP_BODY_BYTES})`,
+      );
+    }
+    if (!res.body) return res;
+    let seen = 0;
+    const counted = res.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          seen += chunk.byteLength;
+          if (seen > MAX_HTTP_BODY_BYTES) {
+            controller.error(
+              new Error(
+                `MCP HTTP response too large (>${MAX_HTTP_BODY_BYTES} bytes streamed)`,
+              ),
+            );
+            return;
+          }
+          controller.enqueue(chunk);
+        },
+      }),
+    );
+    return new Response(counted, {
+      status: res.status,
+      statusText: res.statusText,
+      headers: res.headers,
+    });
+  };
+}
+
+function assertRemoteUrl(name: string, raw: string): URL {
+  const url = new URL(raw);
+  const loopback = ["127.0.0.1", "localhost", "::1"].includes(url.hostname);
+  if (url.protocol !== "https:" && !(loopback && url.protocol === "http:")) {
+    throw new Error(
+      `MCP server "${name}" remote URL must be https (http only on loopback): ${url.origin}`,
+    );
+  }
+  return url;
+}
+
 export async function connectServer(
   config: MCPServerConfig,
 ): Promise<ConnectedServer> {
   const client = new Client(
-    { name: "omnimcp-core", version: "0.3.0" },
+    { name: "omnimcp-core", version: "0.5.0" },
     { capabilities: {} },
   );
+  const timeoutMs = config.timeoutMs ?? 15_000;
 
   if (config.transport === "http") {
-    throw new Error(
-      `MCP server "${config.name}" uses Streamable HTTP, which OmniMCP does not support yet (catalogued as planned)`,
+    if (!config.url) {
+      throw new Error(`MCP server "${config.name}" (http) needs a url`);
+    }
+    const url = assertRemoteUrl(config.name, config.url);
+    const hasHeaderAuth = Object.keys(config.headers ?? {}).some(
+      (k) => k.toLowerCase() === "authorization",
     );
+    if (!config.authProvider && !hasHeaderAuth) {
+      throw new Error(
+        `MCP server "${config.name}" is not connected yet: link it from the catalog (OAuth or API key) before connecting`,
+      );
+    }
+    if (config.authProvider && !hasHeaderAuth) {
+      const tokens = await config.authProvider.tokens();
+      if (!tokens?.access_token && !tokens?.refresh_token) {
+        throw new Error(
+          `MCP server "${config.name}" has no stored OAuth tokens: complete the OAuth login from the catalog first`,
+        );
+      }
+    }
+    const transport = new StreamableHTTPClientTransport(url, {
+      authProvider: config.authProvider,
+      requestInit: config.headers ? { headers: config.headers } : undefined,
+      fetch: limitedFetch(timeoutMs),
+      reconnectionOptions: {
+        maxRetries: 1,
+        initialReconnectionDelay: 500,
+        maxReconnectionDelay: 2_000,
+        reconnectionDelayGrowFactor: 2,
+      },
+    });
+    await client.connect(transport, { timeout: timeoutMs });
+    return {
+      name: config.name,
+      client,
+      close: async () => {
+        await transport.terminateSession().catch(() => {});
+        await client.close();
+      },
+    };
   }
 
   if (config.url) {
-    const url = new URL(config.url);
-    const transport = new SSEClientTransport(url);
-    await client.connect(transport);
+    const url = assertRemoteUrl(config.name, config.url);
+    const transport = new SSEClientTransport(url, {
+      requestInit: config.headers ? { headers: config.headers } : undefined,
+      fetch: limitedFetch(timeoutMs),
+    });
+    await client.connect(transport, { timeout: timeoutMs });
     return {
       name: config.name,
       client,
@@ -101,7 +203,7 @@ export async function connectServer(
     env,
   });
 
-  await client.connect(transport);
+  await client.connect(transport, { timeout: timeoutMs });
 
   return {
     name: config.name,
@@ -141,7 +243,7 @@ export async function listLiveTools(
   await Promise.all(
     servers.map(async (s) => {
       try {
-        const result = await s.client.listTools();
+        const result = await s.client.listTools(undefined, { timeout: 30_000 });
         for (const t of result.tools ?? []) {
           tools.push({
             name: t.name,
@@ -180,7 +282,7 @@ export async function callLiveTool(
 
   for (const s of candidates) {
     try {
-      const listed = await s.client.listTools();
+      const listed = await s.client.listTools(undefined, { timeout: 30_000 });
       const has = (listed.tools ?? []).some((t) => t.name === toolName);
       if (!has) {
         if (serverHint) {
@@ -188,7 +290,11 @@ export async function callLiveTool(
         }
         continue;
       }
-      return await s.client.callTool({ name: toolName, arguments: args });
+      return await s.client.callTool(
+        { name: toolName, arguments: args },
+        undefined,
+        { timeout: 60_000 },
+      );
     } catch (e) {
       lastError = e;
       if (serverHint) throw e;

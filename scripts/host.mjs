@@ -133,6 +133,7 @@ async function main() {
     apiKey: apiKey || undefined,
     requireAuth,
     approvals: new ApprovalQueue(),
+    connections: omni.connectionService(),
     sessionId: session.sessionId,
     userId: user,
     staticDir: noUi ? undefined : uiDir,

@@ -39,3 +39,7 @@ coverage/
 # Uploaded source archives (extracted into servers/)
 *-main.zip
 *.zip
+
+# Saved web-page captures (never commit dashboard snapshots)
+/*.mht
+/Composio*.html
