@@ -11,15 +11,35 @@ const pages = {
   security: ["Security & Policies", "Gateway access and execution boundaries"],
 };
 const integrations = [
-  { id: "e2b-sandbox", name: "E2B Sandbox", category: "system", status: "integrated", icon: "⌘", description: "Cloud desktop, computer-use and code interpreter sandboxes." },
-  { id: "termux", name: "Termux · Android", category: "system", status: "integrated", icon: "▣", description: "Bridge to Android device capabilities and local workflows." },
-  { id: "filesystem", name: "Filesystem", category: "system", status: "available", icon: "▤", description: "Read, write, search and manage local files." },
-  { id: "github", name: "GitHub", category: "development", status: "available", icon: "⌘", description: "Repositories, issues, pull requests and code search." },
-  { id: "discord", name: "Discord", category: "communication", status: "available", icon: "◉", description: "Messages, channels and guild management." },
-  { id: "gmail", name: "Gmail", category: "email", status: "available", icon: "✉", description: "Read, search, send and manage email." },
-  { id: "notion", name: "Notion", category: "productivity", status: "available", icon: "N", description: "Pages, databases, blocks and search." },
-  { id: "slack", name: "Slack", category: "communication", status: "available", icon: "#", description: "Channels, messages and workspace conversations." },
-  { id: "google-drive", name: "Google Drive", category: "storage", status: "available", icon: "△", description: "Search, read and manage Drive files." },
+  { id: "e2b-sandbox", name: "E2B Sandbox", category: "system", status: "integrated", hosting: "local", icon: "⌘", description: "Cloud desktop, computer-use and code interpreter sandboxes." },
+  { id: "termux", name: "Termux · Android", category: "system", status: "integrated", hosting: "local", icon: "▣", description: "Bridge to Android device capabilities and local workflows." },
+  { id: "filesystem", name: "Filesystem", category: "system", status: "available", hosting: "local", icon: "▤", description: "Read, write, search and manage local files." },
+  { id: "github", name: "GitHub", category: "development", status: "available", hosting: "local", icon: "⌘", description: "Repositories, issues, pull requests and code search." },
+  { id: "discord", name: "Discord", category: "communication", status: "available", hosting: "local", icon: "◉", description: "Messages, channels and guild management." },
+  { id: "gmail", name: "Gmail", category: "email", status: "available", hosting: "local", icon: "✉", description: "Read, search, send and manage email." },
+  { id: "notion", name: "Notion", category: "productivity", status: "available", hosting: "local", icon: "N", description: "Pages, databases, blocks and search." },
+  { id: "slack", name: "Slack", category: "communication", status: "available", hosting: "local", icon: "#", description: "Channels, messages and workspace conversations." },
+  { id: "google-drive", name: "Google Drive", category: "storage", status: "available", hosting: "local", icon: "△", description: "Search, read and manage Drive files." },
+  { id: "fetch", name: "Fetch", category: "web", status: "available", hosting: "local", icon: "⇩", description: "Fetch a URL as markdown. Private IPs stay blocked." },
+  { id: "memory", name: "Memory", category: "ai", status: "available", hosting: "local", icon: "◈", description: "Local knowledge-graph memory. Plaintext storage: no secrets." },
+  { id: "brave-search", name: "Brave Search", category: "search", status: "available", hosting: "local", icon: "◎", description: "Web, news, image and local search with a metered API key." },
+  { id: "postgresql", name: "PostgreSQL", category: "database", status: "available", hosting: "local", icon: "▦", description: "PostgreSQL via MCP Toolbox. Least-privilege DB role." },
+  { id: "sqlite", name: "SQLite", category: "database", status: "available", hosting: "local", icon: "▤", description: "SQLite file via MCP Toolbox. No read-only mode." },
+  { id: "redis", name: "Redis", category: "database", status: "available", hosting: "local", icon: "◆", description: "Official Redis server with an ACL-restricted user." },
+  { id: "playwright", name: "Playwright", category: "browser", status: "available", hosting: "local", icon: "▶", description: "Isolated browser automation. Opt-in: acts as your profile." },
+  { id: "telegram", name: "Telegram", category: "communication", status: "planned", hosting: "local", icon: "✈", description: "Personal-session MTProto server. Opt-in, read-only default, source install." },
+  { id: "spotify", name: "Spotify", category: "media", status: "planned", hosting: "local", icon: "♪", description: "Community server from source. Premium and own developer app." },
+  { id: "docker", name: "Docker", category: "infrastructure", status: "available", hosting: "local", icon: "▣", description: "Opt-in only: Docker socket access is root-equivalent." },
+  { id: "kubernetes", name: "Kubernetes", category: "infrastructure", status: "available", hosting: "local", icon: "⎈", description: "Opt-in with a read-only, minimal-RBAC identity." },
+  { id: "sentry", name: "Sentry", category: "development", status: "available", hosting: "local", icon: "◉", description: "Official Sentry MCP via the Sentry CLI." },
+  { id: "linear", name: "Linear", category: "productivity", status: "planned", hosting: "remote", icon: "◐", description: "Vendor-hosted, read-only endpoint. Needs Streamable HTTP + OAuth." },
+  { id: "google-calendar", name: "Google Calendar", category: "productivity", status: "planned", hosting: "remote", icon: "▦", description: "Vendor-hosted. Needs your Google Cloud project and OAuth." },
+  { id: "airtable", name: "Airtable", category: "productivity", status: "planned", hosting: "remote", icon: "▩", description: "Vendor-hosted, read scopes by default. Needs Streamable HTTP + OAuth." },
+  { id: "supabase", name: "Supabase", category: "database", status: "planned", hosting: "remote", icon: "⚡", description: "Vendor-hosted, read-only and project-scoped by default." },
+  { id: "vercel", name: "Vercel", category: "development", status: "planned", hosting: "remote", icon: "▲", description: "Vendor-hosted, no read-only mode. Needs Streamable HTTP + OAuth." },
+  { id: "cloudflare", name: "Cloudflare", category: "infrastructure", status: "planned", hosting: "remote", icon: "☁", description: "Vendor-hosted API access. Execute tool always needs approval." },
+  { id: "gitlab", name: "GitLab", category: "development", status: "planned", hosting: "remote", icon: "◆", description: "Built into the GitLab instance. Needs Streamable HTTP + OAuth." },
+  { id: "jira", name: "Jira", category: "productivity", status: "planned", hosting: "remote", icon: "▧", description: "Atlassian-hosted. Delete/manage tools off by default." },
 ];
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -131,9 +151,9 @@ function renderIntegrations() {
   $("#catalog-count").textContent = list.length;
   $("#integration-grid").innerHTML = list.map((item) => {
     const connected = connectedIntegration(item.id);
-    const status = connected ? "CONNECTED" : item.status === "integrated" ? "INTEGRATED" : "AVAILABLE";
+    const status = connected ? "CONNECTED" : item.status === "integrated" ? "INTEGRATED" : item.status === "planned" ? "PLANNED" : "AVAILABLE";
     const statusClass = connected ? "connected" : item.status;
-    return '<article class="integration-card"><div class="integration-card-top"><span class="app-logo">' + escapeHTML(item.icon) + '</span><span class="app-status ' + statusClass + '">' + status + '</span></div><h3>' + escapeHTML(item.name) + '</h3><p>' + escapeHTML(item.description) + '</p><div class="integration-card-foot"><span>' + escapeHTML(item.category.toUpperCase()) + '</span><button type="button" data-setup-app="' + escapeHTML(item.id) + '">Setup guide ↗</button></div></article>';
+    return '<article class="integration-card"><div class="integration-card-top"><span class="app-logo">' + escapeHTML(item.icon) + '</span><span class="app-status ' + statusClass + '">' + status + '</span></div><h3>' + escapeHTML(item.name) + '</h3><p>' + escapeHTML(item.description) + '</p><div class="integration-card-foot"><span>' + escapeHTML(item.category.toUpperCase() + " · " + (item.hosting || "local").toUpperCase()) + '</span><button type="button" data-setup-app="' + escapeHTML(item.id) + '">Setup guide ↗</button></div></article>';
   }).join("") || '<div class="empty-state"><strong>No integrations found</strong><p>Try a different search or category.</p></div>';
 }
 function shellQuote(value) { return "'" + String(value).replace(/'/g, "'\\''") + "'"; }

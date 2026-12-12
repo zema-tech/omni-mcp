@@ -68,6 +68,12 @@ export async function connectServer(
     { capabilities: {} },
   );
 
+  if (config.transport === "http") {
+    throw new Error(
+      `MCP server "${config.name}" uses Streamable HTTP, which OmniMCP does not support yet (catalogued as planned)`,
+    );
+  }
+
   if (config.url) {
     const url = new URL(config.url);
     const transport = new SSEClientTransport(url);

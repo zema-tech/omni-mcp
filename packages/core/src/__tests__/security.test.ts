@@ -50,6 +50,7 @@ describe("credential isolation", () => {
           name: "GitHub",
           category: "development",
           status: "available",
+          hosting: "local",
           description: "x",
           accountRequirements: [
             {
@@ -65,6 +66,7 @@ describe("credential isolation", () => {
           name: "E2B",
           category: "system",
           status: "integrated",
+          hosting: "local",
           description: "x",
           accountRequirements: [
             {

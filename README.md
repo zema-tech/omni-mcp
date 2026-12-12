@@ -89,7 +89,7 @@ What you get in the console:
 | View | What it does |
 |:--|:--|
 | **Overview** | Gateway status, connected servers, live tool count, auth state, and a session-only recent-activity log |
-| **Integration Hub** | The catalog with search, category filters and CONNECTED / INTEGRATED / AVAILABLE states |
+| **Integration Hub** | The catalog with search, category filters and CONNECTED / INTEGRATED / AVAILABLE / PLANNED states |
 | **MCP Servers** | Live connections plus local (stdio) and remote (SSE) connector command generators |
 | **Tool Explorer** | Live tools, input schemas, and execution through `POST /execute` |
 | **Gateway** | Base URL, endpoint list and the live `/health` payload |
@@ -136,22 +136,50 @@ non-secret allowlist like `PATH`/`HOME`), never the host environment.
 
 ## 🧩 Catalog
 
-Source of truth: [registry/apps.json](registry/apps.json). **Integrated**
-means a server lives in this monorepo. **Available** means a catalog entry
-exists — usually pointing at an official external MCP server — but no
-OmniMCP server is bundled for it, and you still provide the credentials.
+Source of truth: [registry/apps.json](registry/apps.json), kept in sync with
+`packages/core/src/catalog.ts` and the Control Center copy by a test.
+**Integrated** means a server lives in this monorepo. **Available** means a
+local catalog entry pointing at a pinned external MCP package — no OmniMCP
+server is bundled for it, you provide the credentials, and the new entries
+have not been run live yet. **Planned** means catalogued but not executable
+today: vendor-hosted remote servers wait for Streamable HTTP + OAuth in the
+core (they are not self-hosted), and Telegram/Spotify wait for a bundled
+source install. Docker, Kubernetes, Playwright and Telegram are opt-in:
+socket/cluster/browser-profile/personal-session access is powerful, so
+enable them explicitly with least-privilege identities.
 
-| App | Category | Status | How it connects | Credentials (env) |
-|:--|:--|:--|:--|:--|
-| **E2B Sandbox** | system | 🟢 Integrated | `servers/e2b-sandbox` (TypeScript) | `E2B_API_KEY` |
-| **Termux (Android)** | system | 🟢 Integrated | `servers/termux` (Go) | — |
-| GitHub | development | Available | `@modelcontextprotocol/server-github` | `GITHUB_PERSONAL_ACCESS_TOKEN` |
-| Discord | communication | Available | Catalog entry, no bundled server | `DISCORD_TOKEN` |
-| Gmail | email | Available | Catalog entry, no bundled server | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
-| Notion | productivity | Available | `@notionhq/notion-mcp-server` | `NOTION_TOKEN` |
-| Slack | communication | Available | `@modelcontextprotocol/server-slack` | `SLACK_BOT_TOKEN`, `SLACK_TEAM_ID` |
-| Google Drive | storage | Available | `@modelcontextprotocol/server-gdrive` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
-| Filesystem | system | Available | `@modelcontextprotocol/server-filesystem` | — |
+| App | Category | Status | Hosting | How it connects | Credentials (env) |
+|:--|:--|:--|:--|:--|:--|
+| **E2B Sandbox** | system | 🟢 Integrated | local | `servers/e2b-sandbox` (TypeScript) | `E2B_API_KEY` |
+| **Termux (Android)** | system | 🟢 Integrated | local | `servers/termux` (Go) | — |
+| Filesystem | system | Available | local | `@modelcontextprotocol/server-filesystem@2.4.3` | — |
+| GitHub | development | Available | local | `@modelcontextprotocol/server-github@2025.4.8` | `GITHUB_PERSONAL_ACCESS_TOKEN` |
+| Discord | communication | Available | local | `discord-mcp@2.4.0` | `DISCORD_TOKEN` |
+| Gmail | email | Available | local | `@gongrzhe/server-gmail-autoauth-mcp@1.1.11` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
+| Notion | productivity | Available | local | `@notionhq/notion-mcp-server@2.6.2` | `NOTION_TOKEN` |
+| Slack | communication | Available | local | `@modelcontextprotocol/server-slack@2025.4.25` | `SLACK_BOT_TOKEN`, `SLACK_TEAM_ID` |
+| Google Drive | storage | Available | local | `@modelcontextprotocol/server-gdrive@2025.1.14` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
+| Fetch | web | Available | local | `mcp-server-fetch@2026.12.11` (uvx) | — |
+| Memory | ai | Available | local | `@modelcontextprotocol/server-memory@2.2.3` | — |
+| Brave Search | search | Available | local | `@brave/brave-search-mcp-server@2.2.0` | `BRAVE_API_KEY` |
+| PostgreSQL | database | Available | local | `@toolbox-sdk/server@1.20.0` (prebuilt postgres) | `POSTGRES_DATABASE`, `POSTGRES_USER`, `POSTGRES_PASSWORD` |
+| SQLite | database | Available | local | `@toolbox-sdk/server@1.20.0` (prebuilt sqlite) | `SQLITE_DATABASE` |
+| Redis | database | Available | local | `redis-mcp-server@0.5.1` (uvx) | `REDIS_HOST`, `REDIS_PWD`, … |
+| Playwright | browser | Available, opt-in | local | `@playwright/mcp@0.0.87` (isolated profile) | — |
+| Docker | infrastructure | Available, opt-in | local | `mcp-server-docker@0.3.0` (uvx, root-equivalent socket) | — |
+| Kubernetes | infrastructure | Available, opt-in | local | `kubernetes-mcp-server@0.2.0` (read-only RBAC) | `KUBECONFIG` |
+| Sentry | development | Available | local | `sentry mcp` (Sentry CLI) | `SENTRY_AUTH_TOKEN` or CLI login |
+| Telegram | communication | Planned, opt-in | local | community source install, read-only default | `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_SESSION_STRING` |
+| Spotify | media | Planned | local | community source install, Premium | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` |
+| Linear | productivity | Planned | remote (vendor) | `https://mcp.linear.app/mcp/readonly` | OAuth (read) |
+| Google Calendar | productivity | Planned | remote (vendor) | `https://calendarmcp.googleapis.com/mcp/v1` | OAuth (own Google Cloud project) |
+| Airtable | productivity | Planned | remote (vendor) | `https://mcp.airtable.com/mcp` | OAuth/PAT (`:read` scopes) |
+| Supabase | database | Planned | remote (vendor) | `https://mcp.supabase.com/mcp?read_only=true` | OAuth (project-scoped) |
+| Vercel | development | Planned | remote (vendor) | `https://mcp.vercel.com` | OAuth (no read-only mode) |
+| Cloudflare | infrastructure | Planned | remote (vendor) | `https://mcp.cloudflare.com/mcp` | OAuth (read-only preset) |
+| GitLab | development | Planned | remote (per instance) | `https://<instance>/api/v4/mcp` | OAuth scope `mcp` |
+| Jira | productivity | Planned | remote (vendor) | `https://mcp.atlassian.com/v2/mcp` | OAuth |
+
 
 Any other compatible MCP server can be registered through the Universal
 Connector (local stdio command or remote SSE URL) even if it is not in this
@@ -315,10 +343,13 @@ Deeper reading: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 
 - **Early development.** APIs and catalog entries can change; pin what you
   depend on.
-- **"Available" ≠ bundled.** Seven of the nine catalog entries point at
-  external servers or are catalog-only. Only E2B Sandbox and Termux ship
-  servers in this repo.
-- **SSE, not Streamable HTTP** for remote MCP connections today.
+- **"Available" ≠ bundled, "Planned" ≠ working.** Of the 29 catalog
+  entries, only E2B Sandbox and Termux ship servers in this repo. The other
+  local entries point at pinned external packages (not yet run live by us),
+  Telegram and Spotify are source installs, and the 8 vendor-hosted remote
+  entries are planned until Streamable HTTP + OAuth land.
+- **SSE, not Streamable HTTP** for remote MCP connections today, which is
+  why the hosted remote catalog entries cannot connect yet.
 - **Administration is CLI/SDK.** Connector registration, account linking and
   credential management have no browser API yet — by design, secrets do not
   pass through the frontend.

@@ -6,7 +6,12 @@ export interface MCPServerConfig {
   args?: string[];
   env?: Record<string, string>;
   url?: string;
-  transport?: "stdio" | "sse" | "websocket";
+  /**
+   * "http" = Streamable HTTP, declared in the catalog for hosted remote
+   * servers but not executable yet: connectServer refuses it explicitly
+   * instead of silently speaking SSE to it.
+   */
+  transport?: "stdio" | "sse" | "websocket" | "http";
   /** Optional headers for remote SSE */
   headers?: Record<string, string>;
 }

@@ -53,7 +53,7 @@ import { OAuthStateStore } from "./oauth-state.js";
 import type { MCPServerConfig } from "./types.js";
 
 export type { MCPServerConfig } from "./types.js";
-export type { AppDefinition, ToolDescriptor } from "./catalog.js";
+export type { AppDefinition, AppHosting, AppStatus, ToolDescriptor } from "./catalog.js";
 export {
   APP_CATALOG,
   resolveApps,
