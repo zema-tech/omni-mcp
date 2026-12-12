@@ -1,7 +1,7 @@
 {
   "$schema": "./schema.json",
-  "version": "0.7.0",
-  "description": "Catalog of apps available through OmniMCP — 49 entries (includes official Google Workspace + core Google Cloud MCP servers)",
+  "version": "0.7.1",
+  "description": "Catalog of apps available through OmniMCP — 67 entries (full official Google Workspace + Google Cloud MCP suite)",
   "apps": [
     {
       "id": "e2b-sandbox",
@@ -803,6 +803,294 @@
         "method": "oauth",
         "env": []
       }
+    },
+    {
+      "id": "google-alloydb",
+      "name": "AlloyDB (Official)",
+      "category": "database",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official AlloyDB (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://alloydb.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "high"
+    },
+    {
+      "id": "google-spanner",
+      "name": "Spanner (Official)",
+      "category": "database",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Spanner (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://spanner.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "high"
+    },
+    {
+      "id": "google-bigtable",
+      "name": "Bigtable (Official)",
+      "category": "database",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Bigtable (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://bigtableadmin.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-cloud-trace",
+      "name": "Cloud Trace (Official)",
+      "category": "observability",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Cloud Trace (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://cloudtrace.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-error-reporting",
+      "name": "Error Reporting (Official)",
+      "category": "observability",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Error Reporting (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://clouderrorreporting.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-resource-manager",
+      "name": "Cloud Resource Manager (Official)",
+      "category": "infrastructure",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Cloud Resource Manager (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://cloudresourcemanager.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-filestore",
+      "name": "Filestore (Official)",
+      "category": "storage",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Filestore (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://file.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-api-keys",
+      "name": "API Keys (Official)",
+      "category": "security",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official API Keys (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://apikeys.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-cloud-quotas",
+      "name": "Cloud Quotas (Official)",
+      "category": "infrastructure",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Cloud Quotas (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://cloudquotas.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-knowledge-catalog",
+      "name": "Knowledge Catalog / Dataplex (Official)",
+      "category": "data",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Knowledge Catalog / Dataplex (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://dataplex.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-dataform",
+      "name": "Dataform (Official)",
+      "category": "data",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Dataform (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://dataform.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-developer-knowledge",
+      "name": "Developer Knowledge (Official)",
+      "category": "documentation",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Developer Knowledge (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://developers.google.com/knowledge/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-security-operations",
+      "name": "Security Operations / Chronicle (Official)",
+      "category": "security",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Security Operations / Chronicle (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://chronicle.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-agent-registry",
+      "name": "Agent Registry (Official)",
+      "category": "ai",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Agent Registry (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://agentregistry.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-cloud-billing",
+      "name": "Cloud Billing (Official)",
+      "category": "finance",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Cloud Billing (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://cloudbilling.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-backup-dr",
+      "name": "Backup and DR (Official)",
+      "category": "infrastructure",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Backup and DR (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://backupdr.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "low"
+    },
+    {
+      "id": "google-cloud-asset",
+      "name": "Cloud Asset Inventory (Official)",
+      "category": "infrastructure",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Cloud Asset Inventory (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://cloudasset.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
+    },
+    {
+      "id": "google-apigee",
+      "name": "Apigee API Hub (Official)",
+      "category": "api",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Apigee API Hub (Official) MCP",
+      "hasOfficialMcp": true,
+      "endpoint": "https://apihub.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "medium"
     }
   ]
 }
