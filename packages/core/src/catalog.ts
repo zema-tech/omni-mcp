@@ -160,7 +160,7 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     server: {
       name: "github",
       command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-github"],
+      args: ["-y", "@modelcontextprotocol/server-github@2025.4.8"],
       transport: "stdio",
       env: {},
     },
@@ -183,7 +183,7 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     category: "communication",
     status: "available",
     description: "Send messages, manage channels, list guilds (bot token)",
-    officialPackage: "@geobio/discord-mcp", // community; override via servers config if needed
+    officialPackage: "discord-mcp", // community; override via servers config if needed
     defaultApproval: "risky",
     accountRequirements: [
       {
@@ -197,7 +197,7 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     server: {
       name: "discord",
       command: "npx",
-      args: ["-y", "discord-mcp"],
+      args: ["-y", "discord-mcp@2.4.0"],
       transport: "stdio",
       env: {},
     },

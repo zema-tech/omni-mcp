@@ -3,17 +3,17 @@
  * encrypted secret vault.
  */
 
-import {
-  createCipheriv,
-  createDecipheriv,
-  randomBytes,
-  scryptSync,
-} from "node:crypto";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { AccountStore, type AccountInfo } from "./accounts.js";
 import { OAuthStateStore } from "./oauth-state.js";
-import { defaultPath } from "./persist.js";
+import {
+  defaultPath,
+  resolveVaultKey,
+  encryptString,
+  decryptString,
+  isEncryptedString,
+} from "./persist.js";
 
 export interface OAuthAppConfig {
   provider: string;
@@ -65,97 +65,86 @@ export const OAUTH_PRESETS: Record<
   },
 };
 
-function deriveKey(passphrase: string): Buffer {
-  return scryptSync(passphrase, "omnimcp-vault-v1", 32);
-}
-
-function parseVaultKey(raw: string): Buffer {
-  if (/^[0-9a-fA-F]{64}$/.test(raw)) return Buffer.from(raw, "hex");
-  try {
-    const b = Buffer.from(raw, "base64");
-    if (b.length === 32) return b;
-  } catch {
-    /* */
-  }
-  return deriveKey(raw);
-}
-
+/**
+ * Encrypted secret vault (AES-256-GCM, always on). Account secrets live in
+ * AccountStore, already encrypted — this vault is a standalone store for
+ * callers that need one, not a second copy of account credentials.
+ * Legacy plaintext vault.json entries are re-encrypted on first load.
+ */
 export class SecretVault {
-  private key: Buffer | null;
-  private filePath?: string;
+  private key: Buffer;
+  private filePath: string;
   private data = new Map<string, string>();
 
-  constructor(opts?: { key?: string; filePath?: string }) {
-    const keySrc = opts?.key ?? process.env.OMNIMCP_VAULT_KEY;
-    this.key = keySrc ? parseVaultKey(keySrc) : null;
+  constructor(opts?: { key?: string; filePath?: string; keyPath?: string }) {
     this.filePath =
       opts?.filePath ??
       process.env.OMNIMCP_VAULT_PATH ??
       defaultPath("vault.json");
+    this.key = resolveVaultKey({
+      key: opts?.key,
+      dataFilePath: this.filePath,
+      keyPath: opts?.keyPath,
+    });
     this.load();
   }
 
+  /** Always true: encryption is no longer optional. */
   get enabled(): boolean {
-    return !!this.key;
+    return true;
   }
 
   private load() {
-    if (!this.filePath || !existsSync(this.filePath)) return;
+    if (!existsSync(this.filePath)) return;
+    let raw: Record<string, string>;
     try {
-      const raw = JSON.parse(readFileSync(this.filePath, "utf8")) as Record<
+      raw = JSON.parse(readFileSync(this.filePath, "utf8")) as Record<
         string,
         string
       >;
-      for (const [k, v] of Object.entries(raw)) this.data.set(k, v);
     } catch {
-      /* */
+      throw new Error(
+        `Vault file ${this.filePath} is not valid JSON; refusing to overwrite it.`,
+      );
     }
+    let migrated = false;
+    for (const [k, v] of Object.entries(raw)) {
+      if (isEncryptedString(v)) {
+        this.data.set(k, v);
+      } else {
+        // Legacy plaintext entry: encrypt it now, persist below.
+        this.data.set(k, encryptString(this.key, v));
+        migrated = true;
+      }
+    }
+    if (migrated) this.persist();
   }
 
   private persist() {
-    if (!this.filePath) return;
     mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 });
     const obj: Record<string, string> = {};
     for (const [k, v] of this.data) obj[k] = v;
     writeFileSync(this.filePath, JSON.stringify(obj, null, 2), { mode: 0o600 });
   }
 
-  private encrypt(plain: string): string {
-    if (!this.key) return plain;
-    const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", this.key, iv);
-    const enc = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
-    const tag = cipher.getAuthTag();
-    return `v1:${iv.toString("base64")}:${tag.toString("base64")}:${enc.toString("base64")}`;
-  }
-
-  private decrypt(blob: string): string {
-    if (!this.key || !blob.startsWith("v1:")) return blob;
-    const [, ivB64, tagB64, dataB64] = blob.split(":");
-    const decipher = createDecipheriv(
-      "aes-256-gcm",
-      this.key,
-      Buffer.from(ivB64, "base64"),
-    );
-    decipher.setAuthTag(Buffer.from(tagB64, "base64"));
-    return Buffer.concat([
-      decipher.update(Buffer.from(dataB64, "base64")),
-      decipher.final(),
-    ]).toString("utf8");
-  }
-
   setSecrets(id: string, secrets: Record<string, string>): void {
-    this.data.set(id, this.encrypt(JSON.stringify(secrets)));
+    this.data.set(id, encryptString(this.key, JSON.stringify(secrets)));
     this.persist();
   }
 
+  /** Throws on wrong key instead of silently returning nothing. */
   getSecrets(id: string): Record<string, string> | null {
     const blob = this.data.get(id);
     if (!blob) return null;
     try {
-      return JSON.parse(this.decrypt(blob)) as Record<string, string>;
+      return JSON.parse(decryptString(this.key, blob)) as Record<
+        string,
+        string
+      >;
     } catch {
-      return null;
+      throw new Error(
+        `Cannot decrypt vault entry "${id}": wrong OMNIMCP_VAULT_KEY or corrupted vault file.`,
+      );
     }
   }
 
@@ -410,15 +399,14 @@ export class AuthManager {
     label?: string;
     secrets: Record<string, string>;
   }): AccountInfo {
-    const info = this.accounts.link({
+    // AccountStore persists secrets encrypted; no second vault copy.
+    return this.accounts.link({
       userId: input.userId,
       provider: input.provider,
       authMethod: "api_key",
       label: input.label,
       secrets: input.secrets,
     });
-    this.vault.setSecrets(info.id, input.secrets);
-    return info;
   }
 
   linkOAuthTokens(input: {
@@ -453,15 +441,13 @@ export class AuthManager {
       secrets.REFRESH_TOKEN = input.tokens.refreshToken;
     }
 
-    const info = this.accounts.link({
+    return this.accounts.link({
       userId: input.userId,
       provider: input.provider,
       authMethod: "oauth",
       label: input.label,
       secrets,
     });
-    this.vault.setSecrets(info.id, secrets);
-    return info;
   }
 
   listAccounts(userId: string, provider?: string): AccountInfo[] {

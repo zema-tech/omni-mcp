@@ -1,5 +1,11 @@
 /**
  * MCP Gateway — HTTP JSON-RPC + REST + optional static UI.
+ *
+ * Fail-closed by default: auth is required (a random key is generated when
+ * none is configured — read it from `gateway.apiKey` in the embedding
+ * process, or set OMNIMCP_GATEWAY_KEY), CORS only reflects the local UI
+ * origin, bodies are size-limited, requests are rate-limited, and tool
+ * approval policy comes from the catalog, never loosened by the gateway.
  */
 
 import {
@@ -8,10 +14,12 @@ import {
   type ServerResponse,
   type Server,
 } from "node:http";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { ConnectedServer, LiveTool } from "./transport.js";
 import { listLiveTools, callLiveTool } from "./transport.js";
 import { ToolRouter } from "./router.js";
-import { redactSecrets } from "./security.js";
+import { redactSecrets, effectiveToolPolicy } from "./security.js";
+import { APP_CATALOG } from "./catalog.js";
 import type { ApprovalQueue } from "./approvals.js";
 import { needsApproval, ApprovalRequiredError } from "./approvals.js";
 import type { ApprovalPolicy } from "./approvals.js";
@@ -25,7 +33,12 @@ export interface GatewayOptions {
   executePath?: string;
   mcpPath?: string;
   apiKey?: string;
+  /** Default true. Set false only for explicit local experiments. */
   requireAuth?: boolean;
+  /** Max request body bytes (default 1 MiB). */
+  maxBodyBytes?: number;
+  /** Max API requests per minute per client IP (default 300, 0 = off). */
+  rateLimitPerMinute?: number;
   allowedTools?: string[];
   approvals?: ApprovalQueue;
   sessionId?: string;
@@ -45,22 +58,42 @@ export interface GatewayStatus {
   ui?: boolean;
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function readBody(req: IncomingMessage, maxBytes: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (c) => chunks.push(c));
+    let size = 0;
+    let rejected = false;
+    req.on("data", (c: Buffer) => {
+      if (rejected) return; // drain and discard; memory stays bounded
+      size += c.length;
+      if (size > maxBytes) {
+        rejected = true;
+        chunks.length = 0;
+        reject(new HttpError(413, `Request body exceeds ${maxBytes} bytes`));
+        return;
+      }
+      chunks.push(c);
+    });
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
 }
 
-function json(res: ServerResponse, status: number, body: unknown) {
-  const data = JSON.stringify(redactSecrets(body));
-  res.writeHead(status, {
-    "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
-  });
-  res.end(data);
+function parseJsonBody(raw: string): unknown {
+  try {
+    return JSON.parse(raw || "{}");
+  } catch {
+    throw new HttpError(400, "Request body is not valid JSON");
+  }
 }
 
 function rpcResult(id: unknown, result: unknown) {
@@ -85,8 +118,12 @@ export class McpGateway {
     mcpPath: string;
     apiKey: string;
     requireAuth: boolean;
+    maxBodyBytes: number;
+    rateLimitPerMinute: number;
   };
   private baseUrl?: string;
+  private generatedKey = false;
+  private rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
   constructor(opts: GatewayOptions = {}) {
     this.opts = {
@@ -97,14 +134,32 @@ export class McpGateway {
       executePath: opts.executePath ?? "/execute",
       mcpPath: opts.mcpPath ?? "/mcp",
       apiKey: opts.apiKey ?? process.env.OMNIMCP_GATEWAY_KEY ?? "",
-      requireAuth: opts.requireAuth ?? false,
+      requireAuth: opts.requireAuth ?? true,
       allowedTools: opts.allowedTools,
       approvals: opts.approvals,
       sessionId: opts.sessionId,
       userId: opts.userId,
       defaultApprovalPolicy: opts.defaultApprovalPolicy ?? "risky",
       staticDir: opts.staticDir,
+      maxBodyBytes: opts.maxBodyBytes ?? 1024 * 1024,
+      rateLimitPerMinute: opts.rateLimitPerMinute ?? 300,
     };
+    if (this.opts.requireAuth && !this.opts.apiKey) {
+      this.opts.apiKey = randomBytes(32).toString("base64url");
+      this.generatedKey = true;
+    }
+  }
+
+  /**
+   * The configured/generated gateway key, for the embedding process only
+   * (e.g. host prints a generated key once). Never exposed over HTTP.
+   */
+  get apiKey(): string {
+    return this.opts.apiKey;
+  }
+
+  get apiKeyGenerated(): boolean {
+    return this.generatedKey;
   }
 
   attach(servers: ConnectedServer[]): void {
@@ -132,18 +187,73 @@ export class McpGateway {
       mcpUrl: this.baseUrl ? `${this.baseUrl}${this.opts.mcpPath}` : undefined,
       servers: this.servers.map((s) => s.name),
       toolCount: this.tools.length,
-      authRequired: !!this.opts.apiKey,
+      authRequired: this.opts.requireAuth,
       ui: !!this.opts.staticDir,
     };
   }
 
   private auth(req: IncomingMessage): boolean {
-    if (!this.opts.apiKey) return !this.opts.requireAuth;
+    if (!this.opts.requireAuth) return true;
     const h = req.headers.authorization ?? "";
     const key = h.startsWith("Bearer ")
       ? h.slice(7)
       : (req.headers["x-api-key"] as string | undefined);
-    return key === this.opts.apiKey;
+    if (!key || !this.opts.apiKey) return false;
+    // Hash both sides so timingSafeEqual always compares equal lengths.
+    const a = createHash("sha256").update(key).digest();
+    const b = createHash("sha256").update(this.opts.apiKey).digest();
+    return timingSafeEqual(a, b);
+  }
+
+  /** CORS: reflect only the local UI origin (same host/port, loopback). */
+  private corsOrigin(req: IncomingMessage): string | undefined {
+    const origin = req.headers.origin;
+    if (!origin) return undefined;
+    try {
+      const u = new URL(origin);
+      const loopback = ["127.0.0.1", "localhost", "::1"].includes(u.hostname);
+      const port = u.port ? Number(u.port) : u.protocol === "https:" ? 443 : 80;
+      const boundPort = this.http?.listening
+        ? (this.http.address() as { port: number }).port
+        : this.opts.port;
+      if (loopback && port === boundPort) return origin;
+    } catch {
+      /* not a valid origin */
+    }
+    return undefined;
+  }
+
+  private json(
+    req: IncomingMessage,
+    res: ServerResponse,
+    status: number,
+    body: unknown,
+  ) {
+    const data = JSON.stringify(redactSecrets(body));
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    const origin = this.corsOrigin(req);
+    if (origin) {
+      headers["Access-Control-Allow-Origin"] = origin;
+      headers["Vary"] = "Origin";
+    }
+    res.writeHead(status, headers);
+    res.end(data);
+  }
+
+  private rateLimited(req: IncomingMessage): boolean {
+    const limit = this.opts.rateLimitPerMinute;
+    if (!limit) return false;
+    const ip = req.socket.remoteAddress ?? "unknown";
+    const now = Date.now();
+    const bucket = this.rateBuckets.get(ip);
+    if (!bucket || bucket.resetAt <= now) {
+      this.rateBuckets.set(ip, { count: 1, resetAt: now + 60_000 });
+      return false;
+    }
+    bucket.count += 1;
+    return bucket.count > limit;
   }
 
   private toolAllowed(name: string): boolean {
@@ -165,7 +275,20 @@ export class McpGateway {
       ? toolName.slice(toolName.indexOf("__") + 2)
       : toolName;
 
-    const policy = this.opts.defaultApprovalPolicy ?? "risky";
+    // Catalog policy wins: a tool marked "always" (e.g. discord
+    // send_message) gates even when its name looks harmless, and the
+    // gateway default can only tighten it, never loosen it.
+    const hint0 = this.router.resolve(toolName);
+    const apps = Object.values(APP_CATALOG);
+    const app =
+      apps.find((a) => a.id === hint0 || a.server?.name === hint0) ??
+      apps.find((a) => a.tools?.some((t) => t.name === bare));
+    const catalogTool = app?.tools?.find((t) => t.name === bare);
+    const policy = effectiveToolPolicy(
+      catalogTool,
+      app,
+      this.opts.defaultApprovalPolicy,
+    );
     const gate = needsApproval(policy, bare);
     if (gate.required && this.opts.approvals && this.opts.userId) {
       const req = this.opts.approvals.create({
@@ -178,7 +301,8 @@ export class McpGateway {
       });
       const ok = await this.opts.approvals.waitForDecision(req.id, 120_000);
       if (!ok) throw new Error(`Tool "${bare}" denied or approval timed out`);
-    } else if (gate.required && !this.opts.approvals) {
+    } else if (gate.required) {
+      // Fail closed: no queue or no userId means no execution, ever.
       throw new ApprovalRequiredError({
         id: "gw_no_queue",
         sessionId: this.opts.sessionId ?? "gateway",
@@ -186,7 +310,11 @@ export class McpGateway {
         toolName: bare,
         args,
         policy,
-        reason: gate.reason + "; gateway has no approval queue",
+        reason:
+          gate.reason +
+          (!this.opts.approvals
+            ? "; gateway has no approval queue"
+            : "; gateway has no userId for approvals"),
         status: "pending",
         createdAt: new Date().toISOString(),
       });
@@ -261,10 +389,6 @@ export class McpGateway {
   async start(): Promise<string> {
     if (this.http?.listening) return this.baseUrl!;
 
-    if (this.opts.requireAuth && !this.opts.apiKey) {
-      throw new Error("Gateway requireAuth=true but apiKey is empty");
-    }
-
     await this.refresh();
 
     this.http = createServer(async (req, res) => {
@@ -274,11 +398,18 @@ export class McpGateway {
       );
 
       if (req.method === "OPTIONS") {
+        const origin = this.corsOrigin(req);
+        if (!origin) {
+          res.writeHead(403);
+          res.end();
+          return;
+        }
         res.writeHead(204, {
-          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Origin": origin,
           "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
           "Access-Control-Allow-Headers":
             "Content-Type, Authorization, X-Api-Key",
+          Vary: "Origin",
         });
         res.end();
         return;
@@ -294,11 +425,6 @@ export class McpGateway {
         if (tryServeStatic(req, res, this.opts.staticDir)) return;
       }
 
-      if (url.pathname === this.opts.healthPath) {
-        json(res, 200, this.status());
-        return;
-      }
-
       // API auth — static/SPA fallback must never swallow API routes
       const apiPaths = [
         this.opts.healthPath,
@@ -306,21 +432,77 @@ export class McpGateway {
         this.opts.executePath,
         this.opts.mcpPath,
       ];
+      const isApiPath =
+        apiPaths.includes(url.pathname) ||
+        url.pathname === "/approvals" ||
+        url.pathname.startsWith("/approvals/");
       const isPublicAsset =
         this.opts.staticDir &&
-        !apiPaths.includes(url.pathname) &&
+        !isApiPath &&
         tryServeStatic(req, res, this.opts.staticDir);
       if (isPublicAsset) return;
 
+      if (this.rateLimited(req)) {
+        this.json(req, res, 429, { error: "rate limit exceeded" });
+        return;
+      }
+
       if (!this.auth(req)) {
-        json(res, 401, { error: "unauthorized" });
+        this.json(req, res, 401, { error: "unauthorized" });
         return;
       }
 
       try {
+        if (req.method === "GET" && url.pathname === this.opts.healthPath) {
+          this.json(req, res, 200, this.status());
+          return;
+        }
+
+        if (req.method === "GET" && url.pathname === "/approvals") {
+          const pending = this.opts.approvals
+            ? this.opts.approvals.listPending(
+                this.opts.sessionId,
+                this.opts.userId,
+              )
+            : [];
+          this.json(req, res, 200, { approvals: pending });
+          return;
+        }
+
+        const decideMatch = url.pathname.match(
+          /^\/approvals\/([^/]+)\/decide$/,
+        );
+        if (req.method === "POST" && decideMatch) {
+          if (!this.opts.approvals || !this.opts.userId) {
+            this.json(req, res, 409, {
+              error: "gateway has no approval queue/user configured",
+            });
+            return;
+          }
+          const raw = await readBody(req, this.opts.maxBodyBytes);
+          const body = parseJsonBody(raw) as { approved?: unknown };
+          if (typeof body.approved !== "boolean") {
+            this.json(req, res, 400, { error: "approved (boolean) required" });
+            return;
+          }
+          try {
+            const decided = this.opts.approvals.decide({
+              requestId: decodeURIComponent(decideMatch[1]),
+              approved: body.approved,
+              userId: this.opts.userId,
+            });
+            this.json(req, res, 200, { ok: true, approval: decided });
+          } catch (e) {
+            this.json(req, res, 409, {
+              error: e instanceof Error ? e.message : String(e),
+            });
+          }
+          return;
+        }
+
         if (req.method === "GET" && url.pathname === this.opts.toolsPath) {
           await this.refresh();
-          json(res, 200, {
+          this.json(req, res, 200, {
             tools: this.tools.map((t) => ({
               name: t.name,
               qualifiedName: `${t.serverName}__${t.name}`,
@@ -334,8 +516,8 @@ export class McpGateway {
         }
 
         if (req.method === "POST" && url.pathname === this.opts.executePath) {
-          const raw = await readBody(req);
-          const body = JSON.parse(raw || "{}") as {
+          const raw = await readBody(req, this.opts.maxBodyBytes);
+          const body = parseJsonBody(raw) as {
             tool?: string;
             name?: string;
             arguments?: Record<string, unknown>;
@@ -343,20 +525,20 @@ export class McpGateway {
           };
           const toolName = body.tool ?? body.name;
           if (!toolName) {
-            json(res, 400, { error: "tool or name required" });
+            this.json(req, res, 400, { error: "tool or name required" });
             return;
           }
           const result = await this.executeTool(
             toolName,
             body.arguments ?? body.args ?? {},
           );
-          json(res, 200, { ok: true, result: redactSecrets(result) });
+          this.json(req, res, 200, { ok: true, result: redactSecrets(result) });
           return;
         }
 
         if (req.method === "POST" && url.pathname === this.opts.mcpPath) {
-          const raw = await readBody(req);
-          const parsed = JSON.parse(raw || "{}") as
+          const raw = await readBody(req, this.opts.maxBodyBytes);
+          const parsed = parseJsonBody(raw) as
             | {
                 jsonrpc?: string;
                 id?: unknown;
@@ -376,7 +558,7 @@ export class McpGateway {
               const r = await this.handleMcpRpc(m);
               if (r !== null) results.push(r);
             }
-            json(res, 200, results);
+            this.json(req, res, 200, results);
             return;
           }
 
@@ -386,11 +568,11 @@ export class McpGateway {
             res.end();
             return;
           }
-          json(res, 200, r);
+          this.json(req, res, 200, r);
           return;
         }
 
-        json(res, 404, {
+        this.json(req, res, 404, {
           error: "not found",
           endpoints: [
             "/",
@@ -398,10 +580,11 @@ export class McpGateway {
             this.opts.toolsPath,
             this.opts.executePath,
             this.opts.mcpPath,
+            "/approvals",
           ],
         });
       } catch (e) {
-        json(res, 500, {
+        this.json(req, res, e instanceof HttpError ? e.status : 500, {
           error: e instanceof Error ? e.message : String(e),
         });
       }
@@ -412,9 +595,10 @@ export class McpGateway {
       this.http!.listen(this.opts.port, this.opts.host, () => resolve());
     });
 
-    this.baseUrl = `http://${this.opts.host}:${this.opts.port}`;
+    const boundPort = (this.http.address() as { port: number }).port;
+    this.baseUrl = `http://${this.opts.host}:${boundPort}`;
     console.log(
-      `[OmniMCP Gateway] ${this.baseUrl}  ui=${!!this.opts.staticDir} mcp=${this.opts.mcpPath}`,
+      `[OmniMCP Gateway] ${this.baseUrl}  ui=${!!this.opts.staticDir} mcp=${this.opts.mcpPath} auth=${this.opts.requireAuth ? "required" : "OFF (explicit)"}`,
     );
     return this.baseUrl;
   }

@@ -1,9 +1,19 @@
 /**
  * Accounts — credentials scoped by userId; secrets never in agent context.
- * Optional file persistence (encrypted via SecretVault when used through AuthManager).
+ * File persistence is always encrypted at rest (AES-256-GCM, see persist.ts):
+ * accounts.json never contains plaintext secrets. Legacy plaintext files are
+ * migrated to the encrypted format on first load, in place.
  */
 
-import { defaultPath, readJsonFile, writeJsonFile } from "./persist.js";
+import { existsSync, readFileSync } from "node:fs";
+import {
+  defaultPath,
+  writeJsonFile,
+  resolveVaultKey,
+  encryptString,
+  decryptString,
+  isEncryptedString,
+} from "./persist.js";
 
 export type AuthMethod = "api_key" | "oauth" | "bearer" | "custom";
 
@@ -63,11 +73,21 @@ function toInfo(a: AccountRecord): AccountInfo {
   };
 }
 
+interface StoredAccountRecord extends Omit<AccountRecord, "secrets"> {
+  /** AES-256-GCM blob of the JSON secrets object — never plaintext. */
+  secrets: string;
+}
+
 export class AccountStore {
   private byId = new Map<string, AccountRecord>();
   private filePath?: string;
+  private vaultKey?: Buffer;
 
-  constructor(opts?: { filePath?: string | false }) {
+  constructor(opts?: {
+    filePath?: string | false;
+    vaultKey?: string;
+    vaultKeyPath?: string;
+  }) {
     if (opts?.filePath === false) {
       this.filePath = undefined;
     } else {
@@ -75,21 +95,66 @@ export class AccountStore {
         opts?.filePath ??
         process.env.OMNIMCP_ACCOUNTS_PATH ??
         defaultPath("accounts.json");
+      this.vaultKey = resolveVaultKey({
+        key: opts?.vaultKey,
+        dataFilePath: this.filePath,
+        keyPath: opts?.vaultKeyPath,
+      });
       this.load();
     }
   }
 
   private load() {
-    if (!this.filePath) return;
-    const rows = readJsonFile<AccountRecord[]>(this.filePath, []);
-    for (const r of rows) {
-      if (!r.revokedAt) this.byId.set(r.id, r);
+    if (!this.filePath || !this.vaultKey) return;
+    if (!existsSync(this.filePath)) return;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readFileSync(this.filePath, "utf8"));
+    } catch {
+      throw new Error(
+        `Accounts file ${this.filePath} is not valid JSON; refusing to overwrite it. Fix or move it, then re-link accounts.`,
+      );
     }
+    // Legacy format: bare array with plaintext secrets → migrate in place.
+    // Current format: { version: 2, accounts: [...] } with encrypted secrets.
+    const legacy = Array.isArray(parsed);
+    const rows = (
+      legacy
+        ? (parsed as AccountRecord[])
+        : ((parsed as { accounts?: unknown[] }).accounts ?? [])
+    ) as Array<AccountRecord | StoredAccountRecord>;
+    let migrated = legacy;
+    for (const r of rows) {
+      let secrets: Record<string, string>;
+      if (isEncryptedString(r.secrets)) {
+        try {
+          secrets = JSON.parse(
+            decryptString(this.vaultKey, r.secrets),
+          ) as Record<string, string>;
+        } catch {
+          throw new Error(
+            `Cannot decrypt accounts in ${this.filePath}: wrong OMNIMCP_VAULT_KEY or corrupted file. Refusing to overwrite; restore the right key or move the file and re-link.`,
+          );
+        }
+      } else {
+        // Plaintext secrets (legacy): keep them, re-persist encrypted below.
+        secrets = { ...((r.secrets ?? {}) as Record<string, string>) };
+        migrated = true;
+      }
+      if (!r.revokedAt) this.byId.set(r.id, { ...r, secrets });
+    }
+    if (migrated) this.persist();
   }
 
   private persist() {
-    if (!this.filePath) return;
-    writeJsonFile(this.filePath, [...this.byId.values()]);
+    if (!this.filePath || !this.vaultKey) return;
+    const accounts: StoredAccountRecord[] = [...this.byId.values()].map(
+      (a) => ({
+        ...a,
+        secrets: encryptString(this.vaultKey!, JSON.stringify(a.secrets)),
+      }),
+    );
+    writeJsonFile(this.filePath, { version: 2, accounts });
   }
 
   link(input: LinkAccountInput): AccountInfo {

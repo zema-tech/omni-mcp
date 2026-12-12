@@ -76,8 +76,13 @@ connected; add catalog apps or registered connectors explicitly:
 
 ```bash
 pnpm host -- --port 3920 --apps e2b-sandbox --connect
-OMNIMCP_GATEWAY_KEY="change-me" pnpm host   # protect the API routes
+OMNIMCP_GATEWAY_KEY="your-own-key" pnpm host   # or let the host generate one
 ```
+
+API routes always require a key: set `OMNIMCP_GATEWAY_KEY`, or the host
+generates a random key and prints it once in the terminal — paste it into
+the Control Center top bar. `--no-auth` disables auth for explicit local
+experiments only. Keys are never accepted in argv.
 
 What you get in the console:
 
@@ -99,13 +104,33 @@ What you get in the console:
 | `GET` | `/tools` | Live tools discovered from connected servers |
 | `POST` | `/execute` | Invoke a discovered tool (`{ "tool": "...", "arguments": {} }`) |
 | `POST` | `/mcp` | MCP JSON-RPC: `initialize`, `tools/list`, `tools/call` |
+| `GET` | `/approvals` | Pending approval requests for the gateway user |
+| `POST` | `/approvals/:id/decide` | Decide one (`{ "approved": true|false }`) |
 
-When `OMNIMCP_GATEWAY_KEY` is set, API routes require it as a Bearer token or
-`X-Api-Key` header; the Control Center top bar has a field for it. Host flags:
-`--port`, `--host`, `--apps a,b`, `--connect`, `--user`, `--api-key`,
-`--require-auth`, `--no-ui` (environment equivalents: `OMNIMCP_PORT`,
-`OMNIMCP_HOST`, `OMNIMCP_APPS`, `OMNIMCP_CONNECT`, `OMNIMCP_USER`,
-`OMNIMCP_GATEWAY_KEY`).
+All API routes (including `/health`) require the gateway key as a Bearer
+token or `X-Api-Key` header; the Control Center top bar has a field for it.
+CORS only reflects the local UI origin, request bodies are capped at 1 MiB,
+and API requests are rate-limited per client IP. Catalog approval policy is
+enforced by the gateway: a tool marked `always` never executes without an
+approval decision, and without an approval queue it fails closed. Host
+flags: `--port`, `--host`, `--apps a,b`, `--connect`, `--user`, `--no-auth`,
+`--no-ui` (environment equivalents: `OMNIMCP_PORT`, `OMNIMCP_HOST`,
+`OMNIMCP_APPS`, `OMNIMCP_CONNECT`, `OMNIMCP_USER`, `OMNIMCP_GATEWAY_KEY`).
+
+### Credential storage
+
+Account secrets are stored only in `~/.omnimcp/accounts.json`, always
+encrypted with AES-256-GCM — never in plaintext, and never duplicated into a
+second vault copy. The key comes from `OMNIMCP_VAULT_KEY` (64-hex, base64
+32-byte, or a passphrase) when set; otherwise a random local key file
+(`~/.omnimcp/vault.key`, mode `0600`) is generated. The local key file keeps
+secrets out of plaintext files and single-file backups, but it does not
+protect against someone who can read the whole `~/.omnimcp` directory — set
+`OMNIMCP_VAULT_KEY` for a key that never touches disk. A legacy plaintext
+`accounts.json` is migrated to the encrypted format in place on first load;
+with the wrong key the store refuses to load or overwrite anything. MCP
+subprocesses receive only the env declared for their server (plus a small
+non-secret allowlist like `PATH`/`HOME`), never the host environment.
 
 ---
 
@@ -235,7 +260,8 @@ node packages/cli/dist/index.js help
 node packages/cli/dist/index.js apps --category development
 node packages/cli/dist/index.js setup github
 node packages/cli/dist/index.js connectors add-local --name fs --command npx --args "-y,@modelcontextprotocol/server-filesystem,/tmp"
-node packages/cli/dist/index.js link github --user local --secret GITHUB_PERSONAL_ACCESS_TOKEN=...
+GITHUB_PERSONAL_ACCESS_TOKEN=... node packages/cli/dist/index.js link github --user local --secret-env GITHUB_PERSONAL_ACCESS_TOKEN
+# or: printf %s "$TOKEN" | node packages/cli/dist/index.js link github --user local --secret-stdin GITHUB_PERSONAL_ACCESS_TOKEN
 ```
 
 Account linking, connector registration and session management live here and
@@ -296,12 +322,13 @@ Deeper reading: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 - **Administration is CLI/SDK.** Connector registration, account linking and
   credential management have no browser API yet — by design, secrets do not
   pass through the frontend.
-- **No approval queue in the UI.** Approval policies are enforced by the
-  gateway; pending approvals are not exposed through a dedicated endpoint.
+- **No approval queue in the UI yet.** Approval policies are enforced by the
+  gateway and pending approvals are exposed via `GET /approvals` +
+  `POST /approvals/:id/decide`, but the Control Center has no panel for them.
 - **Recent activity is session-only.** The Overview log lives in browser
   memory and disappears on reload; there is no persisted audit trail yet.
-- **Protect the gateway** before exposing it beyond localhost:
-  `OMNIMCP_GATEWAY_KEY` plus your own network controls. The E2B server
+- **Keep the gateway local.** Auth is on by default, but before exposing it
+  beyond localhost add your own network controls and TLS. The E2B server
   additionally refuses to start without `MCP_API_TOKEN` unless you explicitly
   set `ALLOW_INSECURE=true` for local development.
 

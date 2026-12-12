@@ -14,16 +14,18 @@ import {
   AccountStore,
   SessionStore,
   McpGateway,
+  ApprovalQueue,
 } from "@omnimcp/core";
 
 function usage() {
   console.log(`OmniMCP CLI
 
 Usage:
-  omnimcp host [--port 3920] [--apps github,notion] [--connect] [--api-key k]
+  omnimcp host [--port 3920] [--apps github,notion] [--connect] [--no-auth]
   omnimcp apps [--category <c>] [--query <q>]
   omnimcp setup <appId>
-  omnimcp link <provider> --user <id> --secret KEY=VALUE [--secret KEY=VALUE]
+  omnimcp link <provider> --user <id> --secret-env KEY [--secret-env KEY]
+  omnimcp link <provider> --user <id> --secret-stdin KEY   (value read from stdin)
   omnimcp accounts --user <id> [--provider <p>]
   omnimcp unlink <accountId> --user <id>
   omnimcp tools <appId>
@@ -31,7 +33,9 @@ Usage:
   omnimcp connectors list
   omnimcp connectors add-local --name <n> --command <cmd> [--args a,b]
   omnimcp connectors add-remote --name <n> --url <url>
-  omnimcp gateway --port <n> [--api-key <k>]
+  omnimcp gateway --port <n> [--user <id>] [--no-auth]
+  (gateway key: OMNIMCP_GATEWAY_KEY env, or generated and printed once;
+   secrets are never accepted in argv)
   omnimcp help
 
 Quick host (from repo root):
@@ -61,19 +65,38 @@ function parseArgs(argv: string[]) {
   return { flags, positional };
 }
 
-function multiSecret(flags: Record<string, string | boolean>): Record<string, string> {
-  const secrets: Record<string, string> = {};
+/**
+ * Secrets come from the caller's environment or stdin — never from argv,
+ * where they would leak through process lists and shell history.
+ *   --secret-env GITHUB_TOKEN     value = $GITHUB_TOKEN
+ *   --secret-stdin GITHUB_TOKEN   value = stdin (single secret)
+ */
+async function collectSecrets(
+  flags: Record<string, string | boolean>,
+): Promise<Record<string, string>> {
   const raw = process.argv.slice(2);
+  if (raw.includes("--secret")) {
+    throw new Error(
+      "--secret KEY=VALUE is not supported (secrets in argv leak). Use --secret-env KEY or --secret-stdin KEY.",
+    );
+  }
+  const secrets: Record<string, string> = {};
   for (let i = 0; i < raw.length; i++) {
-    if (raw[i] === "--secret" && raw[i + 1]) {
-      const [k, ...rest] = raw[i + 1].split("=");
-      if (k && rest.length) secrets[k] = rest.join("=");
+    if (raw[i] === "--secret-env" && raw[i + 1]) {
+      const key = raw[i + 1];
+      const value = process.env[key];
+      if (!value) throw new Error(`Environment variable ${key} is not set`);
+      secrets[key] = value;
       i++;
     }
   }
-  if (typeof flags.secret === "string" && flags.secret.includes("=")) {
-    const [k, ...rest] = flags.secret.split("=");
-    secrets[k] = rest.join("=");
+  if (typeof flags["secret-stdin"] === "string") {
+    const key = flags["secret-stdin"];
+    const chunks: Buffer[] = [];
+    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
+    const value = Buffer.concat(chunks).toString("utf8").trim();
+    if (!value) throw new Error("No secret received on stdin");
+    secrets[key] = value;
   }
   return secrets;
 }
@@ -174,12 +197,16 @@ async function main() {
       const provider = positional[0];
       const user = flags.user;
       if (!provider || typeof user !== "string") {
-        console.error("link <provider> --user <id> --secret KEY=VALUE");
+        console.error(
+          "link <provider> --user <id> --secret-env KEY | --secret-stdin KEY",
+        );
         process.exit(1);
       }
-      const secrets = multiSecret(flags);
+      const secrets = await collectSecrets(flags);
       if (!Object.keys(secrets).length) {
-        console.error("Provide at least one --secret KEY=VALUE");
+        console.error(
+          "Provide at least one --secret-env KEY or --secret-stdin KEY",
+        );
         process.exit(1);
       }
       const info = auth.linkApiKey({
@@ -289,15 +316,26 @@ async function main() {
     }
 
     case "gateway": {
+      if (flags["api-key"] !== undefined) {
+        console.error(
+          "--api-key in argv is not supported. Set OMNIMCP_GATEWAY_KEY or let the gateway generate a key.",
+        );
+        process.exit(1);
+      }
       const port =
         typeof flags.port === "string" ? Number(flags.port) : 3920;
       const gw = new McpGateway({
         port,
-        apiKey: typeof flags["api-key"] === "string" ? flags["api-key"] : undefined,
+        requireAuth: flags["no-auth"] !== true,
+        approvals: new ApprovalQueue(),
+        userId: typeof flags.user === "string" ? flags.user : "local",
       });
       gw.attach([]);
       const url = await gw.start();
       console.log(`Gateway ${url} (Ctrl+C to stop)`);
+      if (gw.apiKeyGenerated) {
+        console.log(`API key (generated, shown once): ${gw.apiKey}`);
+      }
       await new Promise(() => {});
       break;
     }
@@ -310,6 +348,6 @@ async function main() {
 }
 
 main().catch((e) => {
-  console.error(e);
+  console.error(e instanceof Error ? e.message : e);
   process.exit(1);
 });

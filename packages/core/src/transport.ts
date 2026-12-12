@@ -20,6 +20,46 @@ export interface LiveTool {
   serverName: string;
 }
 
+/**
+ * Environment for a stdio MCP subprocess: only the variables declared for
+ * that server (config.env, already isolated per provider by security.ts)
+ * plus a small non-secret allowlist the OS/runtime needs. The host process
+ * environment — which may hold unrelated API keys — is never inherited.
+ */
+export const SUBPROCESS_ENV_ALLOWLIST = [
+  "PATH",
+  "HOME",
+  "USER",
+  "LOGNAME",
+  "SHELL",
+  "TMPDIR",
+  "TEMP",
+  "TMP",
+  "LANG",
+  "LC_ALL",
+  "TERM",
+  "NODE_ENV",
+  "SystemRoot",
+  "windir",
+  "APPDATA",
+  "LOCALAPPDATA",
+] as const;
+
+export function buildSubprocessEnv(
+  declared: Record<string, string> | undefined,
+  source: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const key of SUBPROCESS_ENV_ALLOWLIST) {
+    const v = source[key];
+    if (v !== undefined) env[key] = v;
+  }
+  for (const [k, v] of Object.entries(declared ?? {})) {
+    if (v !== undefined) env[k] = v;
+  }
+  return env;
+}
+
 export async function connectServer(
   config: MCPServerConfig,
 ): Promise<ConnectedServer> {
@@ -47,11 +87,7 @@ export async function connectServer(
     );
   }
 
-  // Filter undefined env values — some SDKs reject them
-  const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries({ ...process.env, ...config.env })) {
-    if (v !== undefined) env[k] = v;
-  }
+  const env = buildSubprocessEnv(config.env);
 
   const transport = new StdioClientTransport({
     command: config.command,

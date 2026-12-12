@@ -62,6 +62,7 @@ export {
   integrationSetup,
 } from "./catalog.js";
 export type { ConnectedServer, LiveTool } from "./transport.js";
+export { buildSubprocessEnv, SUBPROCESS_ENV_ALLOWLIST } from "./transport.js";
 export type {
   AccountInfo,
   AccountRequirement,
@@ -142,6 +143,8 @@ export interface Session {
   servers: MCPServerConfig[];
   connectionErrors: { name: string; error: string }[];
   gatewayUrl?: string;
+  /** Gateway key (configured or generated) for the embedding process only. */
+  gatewayApiKey?: string;
   tools(): Promise<ToolDescriptor[]>;
   liveTools(): Promise<LiveTool[]>;
   execute(toolName: string, args?: Record<string, unknown>): Promise<unknown>;
@@ -307,6 +310,7 @@ export class OmniMCP {
     let cachedLive: LiveTool[] | null = null;
     let gateway: McpGateway | undefined;
     let gatewayUrl: string | undefined;
+    let gatewayApiKey: string | undefined;
 
     if (shouldConnect && serverConfigs.length > 0) {
       const result = await connectServers(serverConfigs);
@@ -331,6 +335,7 @@ export class OmniMCP {
       });
       gateway.attach(connected);
       gatewayUrl = await gateway.start();
+      gatewayApiKey = gateway.apiKey || undefined;
     }
 
     const now = new Date().toISOString();
@@ -383,6 +388,7 @@ export class OmniMCP {
       servers: serverConfigs,
       connectionErrors,
       gatewayUrl,
+      gatewayApiKey,
 
       setup() {
         return appIds.map((id) => integrationSetup(id)).filter(Boolean);

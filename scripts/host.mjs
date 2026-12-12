@@ -57,7 +57,9 @@ async function main() {
   const flags = parseArgs(process.argv.slice(2));
   await ensureBuild();
 
-  const { OmniMCP, McpGateway } = await import(`file://${coreEntry}`);
+  const { OmniMCP, McpGateway, ApprovalQueue } = await import(
+    `file://${coreEntry}`
+  );
   const { connectServers } = await import(
     `file://${join(root, "packages/core/dist/transport.js")}`
   );
@@ -66,10 +68,13 @@ async function main() {
     flags.port ?? process.env.OMNIMCP_PORT ?? process.env.PORT ?? 3920,
   );
   const host = String(flags.host ?? process.env.OMNIMCP_HOST ?? "127.0.0.1");
-  const apiKey =
-    (typeof flags["api-key"] === "string" ? flags["api-key"] : undefined) ??
-    process.env.OMNIMCP_GATEWAY_KEY ??
-    "";
+  if (flags["api-key"] !== undefined) {
+    throw new Error(
+      "--api-key in argv is not supported (secrets leak via process lists). Set OMNIMCP_GATEWAY_KEY or let the host generate a key.",
+    );
+  }
+  // Empty = gateway generates a random key; host prints it once below.
+  const apiKey = process.env.OMNIMCP_GATEWAY_KEY ?? "";
   const user = String(flags.user ?? process.env.OMNIMCP_USER ?? "local");
   const apps = String(flags.apps ?? process.env.OMNIMCP_APPS ?? "")
     .split(",")
@@ -79,7 +84,8 @@ async function main() {
     flags.connect === true ||
     process.env.OMNIMCP_CONNECT === "1" ||
     apps.length > 0;
-  const requireAuth = flags["require-auth"] === true;
+  // Auth is required by default; --no-auth is the explicit local opt-out.
+  const requireAuth = flags["no-auth"] !== true;
   const noUi = flags["no-ui"] === true;
 
   console.log("");
@@ -93,13 +99,7 @@ async function main() {
   console.log(`  UI        ${noUi ? "off" : uiDir}`);
   console.log("");
 
-  const omni = new OmniMCP({
-    env: {
-      ...(process.env.E2B_API_KEY
-        ? { E2B_API_KEY: process.env.E2B_API_KEY }
-        : {}),
-    },
-  });
+  const omni = new OmniMCP();
 
   const session = await omni.create(user, {
     apps,
@@ -108,10 +108,17 @@ async function main() {
     gateway: false,
   });
 
+  // Per-server env only (already isolated by the session). E2B_API_KEY from
+  // the host environment goes to the e2b server alone, never to all servers.
   const { connected, errors } = await connectServers(
     session.servers.map((s) => ({
       ...s,
-      env: { ...process.env, ...s.env },
+      env: {
+        ...s.env,
+        ...(s.name === "e2b-sandbox" && process.env.E2B_API_KEY
+          ? { E2B_API_KEY: process.env.E2B_API_KEY }
+          : {}),
+      },
     })),
   );
 
@@ -123,8 +130,9 @@ async function main() {
   const gw = new McpGateway({
     host,
     port,
-    apiKey,
+    apiKey: apiKey || undefined,
     requireAuth,
+    approvals: new ApprovalQueue(),
     sessionId: session.sessionId,
     userId: user,
     staticDir: noUi ? undefined : uiDir,
@@ -139,6 +147,13 @@ async function main() {
   console.log(`  Tools     ${url}/tools`);
   console.log(`  Health    ${url}/health`);
   console.log(`  Session   ${session.sessionId}`);
+  if (!requireAuth) {
+    console.log("  Auth      OFF (--no-auth): API routes are open locally");
+  } else if (gw.apiKeyGenerated) {
+    console.log(`  API key   ${gw.apiKey}  (generated; paste it in the UI top bar)`);
+  } else {
+    console.log("  API key   from OMNIMCP_GATEWAY_KEY (paste it in the UI top bar)");
+  }
   console.log(
     `  Servers   ${connected.map((c) => c.name).join(", ") || "(none yet)"}`,
   );
