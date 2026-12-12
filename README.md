@@ -145,7 +145,8 @@ are vendor-hosted Streamable HTTP servers connected with OAuth (not
 self-hosted). Available entries have not been run live against real accounts
 yet — the connect flow is proven with local mocks. **Planned** means
 catalogued but not executable today: Telegram/Spotify wait for a bundled
-source install. Docker, Kubernetes, Playwright and Telegram are opt-in:
+source install, YouTube waits for toolset filtering, Zendesk and Google Security
+Operations for per-account/per-region endpoint support. Docker, Kubernetes, Playwright and Telegram are opt-in:
 socket/cluster/browser-profile/personal-session access is powerful, so
 enable them explicitly with least-privilege identities.
 
@@ -156,10 +157,10 @@ enable them explicitly with least-privilege identities.
 | Filesystem | system | Available | local | `@modelcontextprotocol/server-filesystem@2.4.3` | — |
 | GitHub | development | Available | local | `@modelcontextprotocol/server-github@2025.4.8` | `GITHUB_PERSONAL_ACCESS_TOKEN` |
 | Discord | communication | Available | local | `discord-mcp@2.4.0` | `DISCORD_TOKEN` |
-| Gmail | email | Available | local | `@gongrzhe/server-gmail-autoauth-mcp@1.1.11` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
+| Gmail (Community) | email | Available | local | `@gongrzhe/server-gmail-autoauth-mcp@1.1.11` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
 | Notion | productivity | Available | local | `@notionhq/notion-mcp-server@2.6.2` | `NOTION_TOKEN` |
 | Slack | communication | Available | local | `@modelcontextprotocol/server-slack@2025.4.25` | `SLACK_BOT_TOKEN`, `SLACK_TEAM_ID` |
-| Google Drive | storage | Available | local | `@modelcontextprotocol/server-gdrive@2025.1.14` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
+| Google Drive (Community) | storage | Available | local | `@modelcontextprotocol/server-gdrive@2025.1.14` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` |
 | Fetch | web | Available | local | `mcp-server-fetch@2026.12.11` (uvx) | — |
 | Memory | ai | Available | local | `@modelcontextprotocol/server-memory@2.2.3` | — |
 | Brave Search | search | Available | local | `@brave/brave-search-mcp-server@2.2.0` | `BRAVE_API_KEY` |
@@ -180,6 +181,63 @@ enable them explicitly with least-privilege identities.
 | Cloudflare | infrastructure | Available | remote (vendor) | `https://mcp.cloudflare.com/mcp` | OAuth (read-only preset) |
 | GitLab | development | Available | remote (per instance) | `https://<instance>/api/v4/mcp` | OAuth scope `mcp` |
 | Jira | productivity | Available | remote (vendor) | `https://mcp.atlassian.com/v2/mcp` | OAuth |
+| Todoist | productivity | Available | local | `@todoist/mcp@24.2.3` | `TODOIST_API_KEY` |
+| Shopify Dev | development | Available | local | `@shopify/dev-mcp@1.19.7` | — |
+| Resend | email | Available | local | `resend-mcp@2.36.2` | `RESEND_API_KEY` |
+| Reddit | social | Available | local | `reddit-mcp-server@2.0.3` | — (keyless reads) |
+| YouTube | media | Planned | local | community package, toolset filtering pending | own Google OAuth |
+| MongoDB | database | Available | local | `mongodb-mcp-server@3.5.0` | `MDB_MCP_CONNECTION_STRING` |
+| Trello | productivity | Available | remote (vendor) | `https://mcp.trello.com/v1` | OAuth |
+| Asana | productivity | Available | remote (vendor) | `https://mcp.asana.com/v2/mcp` | OAuth (own MCP app) |
+| ClickUp | productivity | Available | remote (vendor) | `https://mcp.clickup.com/mcp` | OAuth |
+| Canva | design | Available | remote (vendor) | `https://api.canva.com/connect/v1/mcp` | OAuth (own Canva app) |
+| HubSpot | crm | Available | remote (vendor) | `https://mcp.hubspot.com` | OAuth (own connector) |
+| Stripe | payments | Available | remote (vendor) | `https://mcp.stripe.com` | OAuth (sandbox first) |
+| Salesforce | crm | Available | remote (vendor) | `https://api.salesforce.com/platform/mcp/v1/platform/sobject-reads` | OAuth (Enterprise+) |
+| Zendesk | support | Planned | remote (vendor) | `https://<account>.zendesk.com/mcp` | OAuth (EAP) |
+| Intercom | support | Available | remote (vendor) | `https://mcp.intercom.com/mcp` | OAuth |
+| Mailchimp | email | Available | remote (vendor) | `https://mcp.mailchimp.com/mcp` | OAuth (Read only) |
+| Twilio Docs | development | Available | remote (vendor) | `https://mcp.twilio.com/docs` | — (no auth) |
+| WhatsApp Business | communication | Available | remote (vendor) | `https://mcp.facebook.com/whatsapp_business_tools` | OAuth (Business) |
+| Google Sheets | productivity | Available | remote (vendor) | `https://sheetsmcp.googleapis.com/mcp/v1` | OAuth (own Google project) |
+| Miro | design | Available | remote (vendor) | `https://mcp.miro.com` | OAuth |
+| Gmail (Official) | email | Available | remote (vendor) | `https://gmailmcp.googleapis.com/mcp/v1` | OAuth (own Google Cloud project) |
+| Google Drive (Official) | storage | Available | remote (vendor) | `https://drivemcp.googleapis.com/mcp/v1` | OAuth (own Google Cloud project) |
+| Google Docs (Official) | productivity | Available | remote (vendor) | `https://docsmcp.googleapis.com/mcp/v1` | OAuth (own Google Cloud project) |
+| Google Slides (Official) | productivity | Available | remote (vendor) | `https://slidesmcp.googleapis.com/mcp/v1` | OAuth (own Google Cloud project) |
+| Google Chat (Official) | communication | Available | remote (vendor) | `https://chatmcp.googleapis.com/mcp/v1` | OAuth (own Google Cloud project) |
+| Google Tasks (Official) | productivity | Available | remote (vendor) | `https://tasksmcp.googleapis.com/mcp/v1` | OAuth (own Google Cloud project) |
+| Google People / Contacts (Official) | productivity | Available | remote (vendor) | `https://people.googleapis.com/mcp/v1` | OAuth (own Google Cloud project) |
+| BigQuery (Official) | database | Available | remote (vendor) | `https://bigquery.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Cloud Storage (Official) | storage | Available | remote (vendor) | `https://storage.googleapis.com/storage/mcp` | OAuth (own Google Cloud project) |
+| Cloud Run (Official) | infrastructure | Available | remote (vendor) | `https://run.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Compute Engine (Official) | infrastructure | Available | remote (vendor) | `https://compute.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Firestore (Official) | database | Available | remote (vendor) | `https://firestore.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Cloud SQL (Official) | database | Available | remote (vendor) | `https://sqladmin.googleapis.com/mcp/readonly` | OAuth (own Google Cloud project) |
+| GKE (Official) | infrastructure | Available | remote (vendor) | `https://container.googleapis.com/mcp/read-only` | OAuth (own Google Cloud project) |
+| Cloud Logging (Official) | observability | Available | remote (vendor) | `https://logging.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Cloud Monitoring (Official) | observability | Available | remote (vendor) | `https://monitoring.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| IAM (Official) | security | Available | remote (vendor) | `https://iam.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Pub/Sub (Official) | messaging | Available | remote (vendor) | `https://pubsub.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Google Maps (Official) | location | Available | remote (vendor) | `https://mapstools.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| AlloyDB (Official) | database | Available | remote (vendor) | `https://alloydb.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Spanner (Official) | database | Available | remote (vendor) | `https://spanner.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Bigtable Admin (Official) | database | Available | remote (vendor) | `https://bigtableadmin.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Cloud Trace (Official) | observability | Available | remote (vendor) | `https://cloudtrace.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Error Reporting (Official) | observability | Available | remote (vendor) | `https://clouderrorreporting.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Cloud Resource Manager (Official) | infrastructure | Available | remote (vendor) | `https://cloudresourcemanager.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Filestore (Official) | storage | Available | remote (vendor) | `https://file.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| API Keys (Official) | security | Available | remote (vendor) | `https://apikeys.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Cloud Quotas (Official) | infrastructure | Available | remote (vendor) | `https://cloudquotas.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Knowledge Catalog / Dataplex (Official) | data | Available | remote (vendor) | `https://dataplex.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Dataform (Official) | data | Available | remote (vendor) | `https://dataform.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Developer Knowledge (Official) | documentation | Available | remote (vendor) | `https://developerknowledge.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Security Operations / Chronicle (Official) | security | Planned | remote (vendor) | `https://chronicle.<region>.rep.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Agent Registry (Official) | ai | Available | remote (vendor) | `https://agentregistry.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Cloud Billing (Official) | finance | Available | remote (vendor) | `https://cloudbilling.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Backup and DR (Official) | infrastructure | Available | remote (vendor) | `https://backupdr.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Cloud Asset Inventory (Official) | infrastructure | Available | remote (vendor) | `https://cloudasset.googleapis.com/mcp` | OAuth (own Google Cloud project) |
+| Apigee API Hub (Official) | api | Available | remote (vendor) | `https://apihub.googleapis.com/mcp` | OAuth (own Google Cloud project) |
 
 
 Any other compatible MCP server can be registered through the Universal
@@ -380,10 +438,11 @@ Deeper reading: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md),
 
 - **Early development.** APIs and catalog entries can change; pin what you
   depend on.
-- **"Available" ≠ bundled, "Planned" ≠ working.** Of the 29 catalog
+- **"Available" ≠ bundled, "Planned" ≠ working.** Of the 86 catalog
   entries, only E2B Sandbox and Termux ship servers in this repo. The other
   local entries point at pinned external packages (not yet run live by us),
-  Telegram and Spotify are source installs, and the 8 vendor-hosted remote
+  Telegram and Spotify are source installs, YouTube/Zendesk are planned
+  with stated blockers, and the 59 vendor-hosted remote
   entries connect over Streamable HTTP + OAuth — proven against local mocks,
   not yet against real provider accounts. Tool names, scopes and consent
   screens are whatever each provider actually serves.

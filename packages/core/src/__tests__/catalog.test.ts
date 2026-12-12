@@ -8,7 +8,7 @@ import { connectServer } from "../transport.js";
 
 /**
  * Anti-divergence guard: catalog.ts, registry/apps.json and the UI copy in
- * ui/app.js must describe the same 29 servers. A local npx/uvx launch must
+ * ui/app.js must describe the same 86 servers. A local npx/uvx launch must
  * be version-pinned, a vendor-hosted remote must never look self-hosted,
  * and every entry needs an approval default.
  */
@@ -42,15 +42,15 @@ function pinnedSpec(appId: string): string | undefined {
 }
 
 describe("catalog", () => {
-  it("has 29 entries: 21 local, 8 vendor-hosted remote", () => {
+  it("has 86 entries: 27 local, 59 vendor-hosted remote", () => {
     const apps = Object.values(APP_CATALOG);
-    assert.equal(apps.length, 29);
-    assert.equal(apps.filter((a) => a.hosting === "local").length, 21);
-    assert.equal(apps.filter((a) => a.hosting === "remote").length, 8);
+    assert.equal(apps.length, 86);
+    assert.equal(apps.filter((a) => a.hosting === "local").length, 27);
+    assert.equal(apps.filter((a) => a.hosting === "remote").length, 59);
   });
 
   it("registry/apps.json mirrors id, status, hosting, package, endpoint, auth env", () => {
-    assert.equal(registry.apps.length, 29);
+    assert.equal(registry.apps.length, 86);
     for (const entry of registry.apps) {
       const app = APP_CATALOG[entry.id];
       assert.ok(app, `registry entry ${entry.id} missing from catalog.ts`);
@@ -82,7 +82,7 @@ describe("catalog", () => {
         /\{ id: "([^"]+)", name: "[^"]+", category: "[^"]+", status: "([^"]+)", hosting: "([^"]+)"/g,
       ),
     ].map((m) => ({ id: m[1], status: m[2], hosting: m[3] }));
-    assert.equal(uiEntries.length, 29);
+    assert.equal(uiEntries.length, 86);
     for (const entry of uiEntries) {
       const app = APP_CATALOG[entry.id];
       assert.ok(app, `ui entry ${entry.id} missing from catalog.ts`);
@@ -107,8 +107,7 @@ describe("catalog", () => {
   it("remotes are available OAuth entries; planned locals never launch", () => {
     for (const app of Object.values(APP_CATALOG)) {
       assert.ok(app.defaultApproval, `${app.id} needs defaultApproval`);
-      if (app.hosting === "remote") {
-        assert.equal(app.status, "available", `${app.id} remote status`);
+      if (app.hosting === "remote" && app.status === "available") {
         assert.ok(app.endpoint?.startsWith("https://"), `${app.id} endpoint`);
         assert.equal(app.server?.transport, "http", `${app.id} transport`);
       }
@@ -116,7 +115,7 @@ describe("catalog", () => {
     const planned = Object.values(APP_CATALOG)
       .filter((a) => a.status === "planned")
       .map((a) => a.id);
-    assert.deepEqual(planned.sort(), ["spotify", "telegram"]);
+    assert.deepEqual(planned.sort(), ["google-security-operations", "spotify", "telegram", "youtube", "zendesk"]);
     const resolved = resolveApps(planned);
     assert.equal(resolved.apps.length, planned.length);
     assert.equal(resolved.servers.length, 0, "planned apps must not launch");

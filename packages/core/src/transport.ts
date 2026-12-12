@@ -138,7 +138,7 @@ export async function connectServer(
     const hasHeaderAuth = Object.keys(config.headers ?? {}).some(
       (k) => k.toLowerCase() === "authorization",
     );
-    if (!config.authProvider && !hasHeaderAuth) {
+    if (!config.authProvider && !hasHeaderAuth && !config.noAuth) {
       throw new Error(
         `MCP server "${config.name}" is not connected yet: link it from the catalog (OAuth or API key) before connecting`,
       );

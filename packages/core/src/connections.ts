@@ -106,7 +106,9 @@ export class ConnectionError extends Error {
 }
 
 function authKindOf(app: AppDefinition): ConnectionAuthKind {
-  if (app.hosting === "remote") return "oauth";
+  if (app.hosting === "remote") {
+    return (app.accountRequirements?.length ?? 0) > 0 ? "oauth" : "none";
+  }
   const reqs = app.accountRequirements ?? [];
   if (!reqs.length) return "none";
   // Local servers whose requirement says "oauth" still take env fields
@@ -532,7 +534,9 @@ export class ConnectionService {
         ...app.server,
         url: app.endpoint ?? app.server.url,
         transport: "http",
-        authProvider: this.provider(userId, app),
+        ...(authKindOf(app) === "oauth"
+          ? { authProvider: this.provider(userId, app) }
+          : { noAuth: true }),
       };
     }
     const secrets = this.account(userId, app.id)?.secrets ?? {};
@@ -568,7 +572,7 @@ export class ConnectionService {
     };
     if (app.status === "planned") {
       return fail(
-        `"${app.name}" is a source install: credentials can be saved, but OmniMCP cannot launch it yet`,
+        `"${app.name}" is planned, not executable yet: ${app.description}`,
       );
     }
     if (app.optIn && !input.confirmOptIn) {

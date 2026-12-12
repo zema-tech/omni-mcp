@@ -1,7 +1,7 @@
 {
   "$schema": "./schema.json",
-  "version": "0.7.1",
-  "description": "Catalog of apps available through OmniMCP — 67 entries (full official Google Workspace + Google Cloud MCP suite)",
+  "version": "0.8.0",
+  "description": "Catalog of apps available through OmniMCP — 86 entries: local self-hosted servers and vendor-hosted remote OAuth connections",
   "apps": [
     {
       "id": "e2b-sandbox",
@@ -79,7 +79,7 @@
       "category": "email",
       "hasOfficialMcp": false,
       "status": "available",
-      "priority": "medium",
+      "priority": "high",
       "auth": {
         "provider": "google",
         "env": [
@@ -88,7 +88,7 @@
           "GOOGLE_REFRESH_TOKEN"
         ]
       },
-      "description": "Community local Gmail MCP. Prefer google-gmail (Official) for agents.",
+      "description": "Community local Gmail MCP. Prefer google-gmail (official remote) for agents.",
       "hosting": "local",
       "package": "@gongrzhe/server-gmail-autoauth-mcp@1.1.11",
       "officialPackage": "@gongrzhe/server-gmail-autoauth-mcp"
@@ -138,7 +138,7 @@
       "hasOfficialMcp": true,
       "officialPackage": "@modelcontextprotocol/server-gdrive",
       "status": "available",
-      "priority": "medium",
+      "priority": "high",
       "auth": {
         "provider": "google",
         "env": [
@@ -380,339 +380,18 @@
     },
     {
       "id": "google-calendar",
-      "name": "Google Calendar (Official)",
+      "name": "Google Calendar",
       "category": "productivity",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Google Calendar (Official) MCP",
+      "description": "Official Google Calendar MCP, vendor-hosted; own Google Cloud project",
       "hasOfficialMcp": true,
       "endpoint": "https://calendarmcp.googleapis.com/mcp/v1",
       "auth": {
-        "provider": "google",
+        "provider": "google-calendar",
         "method": "oauth",
         "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-gmail",
-      "name": "Gmail (Official)",
-      "category": "email",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Gmail (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://gmailmcp.googleapis.com/mcp/v1",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-drive-official",
-      "name": "Google Drive (Official)",
-      "category": "storage",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Google Drive (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://drivemcp.googleapis.com/mcp/v1",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-docs",
-      "name": "Google Docs (Official)",
-      "category": "productivity",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Google Docs (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://docsmcp.googleapis.com/mcp/v1",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-sheets",
-      "name": "Google Sheets (Official)",
-      "category": "productivity",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Google Sheets (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://sheetsmcp.googleapis.com/mcp/v1",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-slides",
-      "name": "Google Slides (Official)",
-      "category": "productivity",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Google Slides (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://slidesmcp.googleapis.com/mcp/v1",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-chat",
-      "name": "Google Chat (Official)",
-      "category": "communication",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Google Chat (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://chatmcp.googleapis.com/mcp/v1",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-tasks",
-      "name": "Google Tasks (Official)",
-      "category": "productivity",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Google Tasks (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://tasksmcp.googleapis.com/mcp/v1",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-people",
-      "name": "Google People / Contacts (Official)",
-      "category": "productivity",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Google People / Contacts (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://people.googleapis.com/mcp/v1",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-bigquery",
-      "name": "BigQuery (Official)",
-      "category": "database",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official BigQuery (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://bigquery.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-cloud-storage",
-      "name": "Cloud Storage (Official)",
-      "category": "storage",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Cloud Storage (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://storage.googleapis.com/storage/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-cloud-run",
-      "name": "Cloud Run (Official)",
-      "category": "infrastructure",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Cloud Run (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://run.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-compute-engine",
-      "name": "Compute Engine (Official)",
-      "category": "infrastructure",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Compute Engine (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://compute.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-firestore",
-      "name": "Firestore (Official)",
-      "category": "database",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Firestore (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://firestore.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-cloud-sql",
-      "name": "Cloud SQL (Official)",
-      "category": "database",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Cloud SQL (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://sqladmin.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-gke",
-      "name": "GKE (Official)",
-      "category": "infrastructure",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official GKE (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://container.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-cloud-logging",
-      "name": "Cloud Logging (Official)",
-      "category": "observability",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Cloud Logging (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://logging.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-cloud-monitoring",
-      "name": "Cloud Monitoring (Official)",
-      "category": "observability",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Cloud Monitoring (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://monitoring.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-iam",
-      "name": "IAM (Official)",
-      "category": "security",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official IAM (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://iam.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-pubsub",
-      "name": "Pub/Sub (Official)",
-      "category": "messaging",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Pub/Sub (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://pubsub.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
-    },
-    {
-      "id": "google-maps",
-      "name": "Google Maps (Official)",
-      "category": "location",
-      "status": "available",
-      "hosting": "remote",
-      "description": "Official Google Maps (Official) MCP",
-      "hasOfficialMcp": true,
-      "endpoint": "https://mapstools.googleapis.com/mcp",
-      "auth": {
-        "provider": "google",
-        "method": "oauth",
-        "env": []
-      },
-      "priority": "high"
+      }
     },
     {
       "id": "airtable",
@@ -805,20 +484,617 @@
       }
     },
     {
+      "id": "todoist",
+      "name": "Todoist",
+      "category": "productivity",
+      "status": "available",
+      "hosting": "local",
+      "description": "Official local server. Full-rights API key, Node >= 24.",
+      "hasOfficialMcp": true,
+      "package": "@todoist/mcp@24.2.3",
+      "officialPackage": "@todoist/mcp",
+      "upstream": "https://github.com/todoist/todoist-mcp",
+      "auth": {
+        "provider": "todoist",
+        "env": [
+          "TODOIST_API_KEY"
+        ]
+      }
+    },
+    {
+      "id": "shopify-dev",
+      "name": "Shopify Dev",
+      "category": "development",
+      "status": "available",
+      "hosting": "local",
+      "description": "Dev docs and schemas only. Does not manage a store.",
+      "hasOfficialMcp": true,
+      "package": "@shopify/dev-mcp@1.19.7",
+      "officialPackage": "@shopify/dev-mcp",
+      "upstream": "https://shopify.dev/docs/api/shopify-mcp",
+      "auth": {
+        "provider": "shopify-dev",
+        "env": []
+      }
+    },
+    {
+      "id": "resend",
+      "name": "Resend",
+      "category": "email",
+      "status": "available",
+      "hosting": "local",
+      "description": "Official local server. Sends always need approval.",
+      "hasOfficialMcp": true,
+      "package": "resend-mcp@2.36.2",
+      "officialPackage": "resend-mcp",
+      "upstream": "https://github.com/resend/resend-mcp",
+      "auth": {
+        "provider": "resend",
+        "env": [
+          "RESEND_API_KEY"
+        ]
+      }
+    },
+    {
+      "id": "reddit",
+      "name": "Reddit",
+      "category": "social",
+      "status": "available",
+      "hosting": "local",
+      "description": "Community, read-first keyless. API expiry declared 2027.",
+      "hasOfficialMcp": false,
+      "package": "reddit-mcp-server@2.0.3",
+      "officialPackage": "reddit-mcp-server",
+      "upstream": "https://github.com/jordanburke/reddit-mcp-server",
+      "auth": {
+        "provider": "reddit",
+        "env": []
+      }
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "category": "media",
+      "status": "planned",
+      "hosting": "local",
+      "description": "Planned: needs toolset filtering before it can launch.",
+      "hasOfficialMcp": false,
+      "upstream": "https://github.com/eat-pray-ai/yutu",
+      "auth": {
+        "provider": "youtube",
+        "env": [
+          "GOOGLE_CLIENT_ID",
+          "GOOGLE_CLIENT_SECRET"
+        ]
+      }
+    },
+    {
+      "id": "mongodb",
+      "name": "MongoDB",
+      "category": "database",
+      "status": "available",
+      "hosting": "local",
+      "description": "Official local server, --readOnly imposed.",
+      "hasOfficialMcp": true,
+      "package": "mongodb-mcp-server@3.5.0",
+      "officialPackage": "mongodb-mcp-server",
+      "upstream": "https://github.com/mongodb-js/mongodb-mcp-server",
+      "auth": {
+        "provider": "mongodb",
+        "env": [
+          "MDB_MCP_CONNECTION_STRING"
+        ]
+      }
+    },
+    {
+      "id": "trello",
+      "name": "Trello",
+      "category": "productivity",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted. Connect with OAuth, read permission.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mcp.trello.com/v1",
+      "auth": {
+        "provider": "trello",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "asana",
+      "name": "Asana",
+      "category": "productivity",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted. Needs a pre-registered MCP app.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mcp.asana.com/v2/mcp",
+      "auth": {
+        "provider": "asana",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "clickup",
+      "name": "ClickUp",
+      "category": "productivity",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted. Connect with OAuth.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mcp.clickup.com/mcp",
+      "auth": {
+        "provider": "clickup",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "canva",
+      "name": "Canva",
+      "category": "design",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted. Needs a registered Canva app.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://api.canva.com/connect/v1/mcp",
+      "auth": {
+        "provider": "canva",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "hubspot",
+      "name": "HubSpot",
+      "category": "crm",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted CRM. Needs an MCP connector in HubSpot.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mcp.hubspot.com",
+      "auth": {
+        "provider": "hubspot",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "stripe",
+      "name": "Stripe",
+      "category": "payments",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted. Sandbox first; writes always gated.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mcp.stripe.com",
+      "auth": {
+        "provider": "stripe",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "salesforce",
+      "name": "Salesforce",
+      "category": "crm",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted read-only. Enterprise and admin required.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://api.salesforce.com/platform/mcp/v1/platform/sobject-reads",
+      "auth": {
+        "provider": "salesforce",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "zendesk",
+      "name": "Zendesk",
+      "category": "support",
+      "status": "planned",
+      "hosting": "remote",
+      "description": "Planned: Early Access, per-account URL not supported yet.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://<account>.zendesk.com/mcp",
+      "auth": {
+        "provider": "zendesk",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "intercom",
+      "name": "Intercom",
+      "category": "support",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted support data. Connect with OAuth.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mcp.intercom.com/mcp",
+      "auth": {
+        "provider": "intercom",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "mailchimp",
+      "name": "Mailchimp",
+      "category": "email",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted. Read on, Write/Send off by default.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mcp.mailchimp.com/mcp",
+      "auth": {
+        "provider": "mailchimp",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "twilio-docs",
+      "name": "Twilio Docs",
+      "category": "development",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted docs only, no auth. Cannot send SMS.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mcp.twilio.com/docs",
+      "auth": {
+        "provider": "twilio-docs",
+        "method": "none",
+        "env": []
+      }
+    },
+    {
+      "id": "whatsapp-business",
+      "name": "WhatsApp Business",
+      "category": "communication",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted beta, Business only. Sends always gated.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mcp.facebook.com/whatsapp_business_tools",
+      "auth": {
+        "provider": "whatsapp-business",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-sheets",
+      "name": "Google Sheets",
+      "category": "productivity",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted. Own Google project, readonly scope.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://sheetsmcp.googleapis.com/mcp/v1",
+      "auth": {
+        "provider": "google-sheets",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "miro",
+      "name": "Miro",
+      "category": "design",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Vendor-hosted beta. Connect with OAuth, one team.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mcp.miro.com",
+      "auth": {
+        "provider": "miro",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-gmail",
+      "name": "Gmail (Official)",
+      "category": "email",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Gmail MCP, vendor-hosted GA. Own Google Cloud project + OAuth client (no dynamic registration), read-only scope by default; send/reply/forward need elicitation approval.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://gmailmcp.googleapis.com/mcp/v1",
+      "auth": {
+        "provider": "google-gmail",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-drive-official",
+      "name": "Google Drive (Official)",
+      "category": "storage",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Google Drive MCP, vendor-hosted GA. Own Google Cloud project + OAuth client (no dynamic registration), read-only scope by default; share/upload need elicitation approval.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://drivemcp.googleapis.com/mcp/v1",
+      "auth": {
+        "provider": "google-drive-official",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-docs",
+      "name": "Google Docs (Official)",
+      "category": "productivity",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Google Docs MCP, vendor-hosted GA. Own Google Cloud project + OAuth client, read-only scopes by default; document content is untrusted input.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://docsmcp.googleapis.com/mcp/v1",
+      "auth": {
+        "provider": "google-docs",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-slides",
+      "name": "Google Slides (Official)",
+      "category": "productivity",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Google Slides MCP, vendor-hosted GA. Own Google Cloud project + OAuth client, read-only scopes by default.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://slidesmcp.googleapis.com/mcp/v1",
+      "auth": {
+        "provider": "google-slides",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-chat",
+      "name": "Google Chat (Official)",
+      "category": "communication",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Google Chat MCP, vendor-hosted GA. Own Google Cloud project + OAuth client, read-only scopes by default; writes need a configured Chat app and elicitation approval.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://chatmcp.googleapis.com/mcp/v1",
+      "auth": {
+        "provider": "google-chat",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-tasks",
+      "name": "Google Tasks (Official)",
+      "category": "productivity",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Google Tasks MCP, vendor-hosted GA. Own Google Cloud project + OAuth client, read-only scope by default.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://tasksmcp.googleapis.com/mcp/v1",
+      "auth": {
+        "provider": "google-tasks",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-people",
+      "name": "Google People / Contacts (Official)",
+      "category": "productivity",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official People API MCP, vendor-hosted GA, read-only tools only. Own Google Cloud project + OAuth client; exposes personal contacts and org directory (third-party PII).",
+      "hasOfficialMcp": true,
+      "endpoint": "https://people.googleapis.com/mcp/v1",
+      "auth": {
+        "provider": "google-people",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-bigquery",
+      "name": "BigQuery (Official)",
+      "category": "database",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official BigQuery MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM (roles/mcp.toolUser plus BigQuery roles); execute_sql can run DML/DDL and queries bill the project.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://bigquery.googleapis.com/mcp",
+      "auth": {
+        "provider": "google-bigquery",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-cloud-storage",
+      "name": "Cloud Storage (Official)",
+      "category": "storage",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Cloud Storage MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; read-only scope by default.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://storage.googleapis.com/storage/mcp",
+      "auth": {
+        "provider": "google-cloud-storage",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-cloud-run",
+      "name": "Cloud Run (Official)",
+      "category": "infrastructure",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Cloud Run MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; read-only scope by default, deploys can expose public services and bill runtime.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://run.googleapis.com/mcp",
+      "auth": {
+        "provider": "google-cloud-run",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-compute-engine",
+      "name": "Compute Engine (Official)",
+      "category": "infrastructure",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Compute Engine MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; read-only scope by default, write tools can create/delete/stop VMs and bill GPU capacity.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://compute.googleapis.com/mcp",
+      "auth": {
+        "provider": "google-compute-engine",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-firestore",
+      "name": "Firestore (Official)",
+      "category": "database",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Firestore MCP, vendor-hosted (Native mode). Own Google Cloud project, OAuth + IAM with full cloud-platform scope: contain with least-privilege IAM roles. Delete tools are destructive.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://firestore.googleapis.com/mcp",
+      "auth": {
+        "provider": "google-firestore",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-cloud-sql",
+      "name": "Cloud SQL (Official)",
+      "category": "database",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Cloud SQL MCP, vendor-hosted, read-only toolset endpoint imposed. Own Google Cloud project, OAuth + IAM; full toolset (provisioning, restore, users) is not the default here.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://sqladmin.googleapis.com/mcp/readonly",
+      "auth": {
+        "provider": "google-cloud-sql",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-gke",
+      "name": "GKE (Official)",
+      "category": "infrastructure",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official GKE MCP, vendor-hosted, read-only toolset endpoint imposed. Own Google Cloud project, OAuth + IAM; the default endpoint exposes mutating cluster tools and is not used here.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://container.googleapis.com/mcp/read-only",
+      "auth": {
+        "provider": "google-gke",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-cloud-logging",
+      "name": "Cloud Logging (Official)",
+      "category": "observability",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Cloud Logging MCP, vendor-hosted, read-only tools. Own Google Cloud project, OAuth + IAM; Google documents admin/write roles, and logs can contain sensitive data.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://logging.googleapis.com/mcp",
+      "auth": {
+        "provider": "google-cloud-logging",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-cloud-monitoring",
+      "name": "Cloud Monitoring (Official)",
+      "category": "observability",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Cloud Monitoring MCP, vendor-hosted, read-only tools. Own Google Cloud project, OAuth + IAM; Google documents admin/write roles.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://monitoring.googleapis.com/mcp",
+      "auth": {
+        "provider": "google-cloud-monitoring",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-iam",
+      "name": "IAM (Official)",
+      "category": "security",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official IAM MCP, vendor-hosted: custom roles and deny policies at project level only. Own Google Cloud project, OAuth + IAM; a wrong deny policy can lock out access.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://iam.googleapis.com/mcp",
+      "auth": {
+        "provider": "google-iam",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-pubsub",
+      "name": "Pub/Sub (Official)",
+      "category": "messaging",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Pub/Sub MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; publish injects real messages, deletes can drop queued messages. No consume tool.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://pubsub.googleapis.com/mcp",
+      "auth": {
+        "provider": "google-pubsub",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
+      "id": "google-maps",
+      "name": "Google Maps (Official)",
+      "category": "location",
+      "status": "available",
+      "hosting": "remote",
+      "description": "Official Google Maps MCP (Maps Experience agent tools), vendor-hosted, read-only. Own Google Cloud project with billing; calls are billed per request and Pro options cost more. Google Maps attribution required.",
+      "hasOfficialMcp": true,
+      "endpoint": "https://mapstools.googleapis.com/mcp",
+      "auth": {
+        "provider": "google-maps",
+        "method": "oauth",
+        "env": []
+      }
+    },
+    {
       "id": "google-alloydb",
       "name": "AlloyDB (Official)",
       "category": "database",
       "status": "available",
       "hosting": "remote",
-      "description": "Official AlloyDB (Official) MCP",
+      "description": "Official AlloyDB MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM with full cloud-platform scope: contain with least-privilege roles. Clusters bill real money; execute_sql can run DDL.",
       "hasOfficialMcp": true,
       "endpoint": "https://alloydb.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-alloydb",
         "method": "oauth",
         "env": []
-      },
-      "priority": "high"
+      }
     },
     {
       "id": "google-spanner",
@@ -826,31 +1102,29 @@
       "category": "database",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Spanner (Official) MCP",
+      "description": "Official Spanner MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; instances are costly and schema updates apply live.",
       "hasOfficialMcp": true,
       "endpoint": "https://spanner.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-spanner",
         "method": "oauth",
         "env": []
-      },
-      "priority": "high"
+      }
     },
     {
       "id": "google-bigtable",
-      "name": "Bigtable (Official)",
+      "name": "Bigtable Admin (Official)",
       "category": "database",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Bigtable (Official) MCP",
+      "description": "Official Bigtable Admin MCP, vendor-hosted: manages instances/tables, does not query data (separate Data endpoint). Own Google Cloud project, OAuth + IAM; deletes are destructive.",
       "hasOfficialMcp": true,
       "endpoint": "https://bigtableadmin.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-bigtable",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-cloud-trace",
@@ -858,15 +1132,14 @@
       "category": "observability",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Cloud Trace (Official) MCP",
+      "description": "Official Cloud Trace MCP, vendor-hosted, read-only. Own Google Cloud project, OAuth + IAM; spans can contain URLs, headers and sensitive attributes.",
       "hasOfficialMcp": true,
       "endpoint": "https://cloudtrace.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-cloud-trace",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-error-reporting",
@@ -874,15 +1147,14 @@
       "category": "observability",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Error Reporting (Official) MCP",
+      "description": "Official Error Reporting MCP, vendor-hosted, read-only aggregate stats. Own Google Cloud project, OAuth + IAM; stack traces can leak internals.",
       "hasOfficialMcp": true,
       "endpoint": "https://clouderrorreporting.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-error-reporting",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-resource-manager",
@@ -890,15 +1162,14 @@
       "category": "infrastructure",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Cloud Resource Manager (Official) MCP",
+      "description": "Official Cloud Resource Manager MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM, broad cloud-platform scope only; IAM policy toolsets are Preview and can grant or revoke project/org access.",
       "hasOfficialMcp": true,
       "endpoint": "https://cloudresourcemanager.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-resource-manager",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-filestore",
@@ -906,15 +1177,14 @@
       "category": "storage",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Filestore (Official) MCP",
+      "description": "Official Filestore MCP, vendor-hosted: snapshots and backups, no instance create/delete in the reference. Own Google Cloud project, OAuth + IAM; no read-only scope, separate with IAM roles.",
       "hasOfficialMcp": true,
       "endpoint": "https://file.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-filestore",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-api-keys",
@@ -922,15 +1192,14 @@
       "category": "security",
       "status": "available",
       "hosting": "remote",
-      "description": "Official API Keys (Official) MCP",
+      "description": "Official API Keys MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; can create keys and read existing key strings, so every call needs exact approval.",
       "hasOfficialMcp": true,
       "endpoint": "https://apikeys.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-api-keys",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-cloud-quotas",
@@ -938,15 +1207,14 @@
       "category": "infrastructure",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Cloud Quotas (Official) MCP",
+      "description": "Official Cloud Quotas MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM, read-only scope by default; quota increases remove cost brakes (e.g. GPUs).",
       "hasOfficialMcp": true,
       "endpoint": "https://cloudquotas.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-cloud-quotas",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-knowledge-catalog",
@@ -954,15 +1222,14 @@
       "category": "data",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Knowledge Catalog / Dataplex (Official) MCP",
+      "description": "Official Knowledge Catalog (Dataplex) MCP, vendor-hosted, read-only metadata search on the base toolset. Own Google Cloud project, OAuth + IAM; exposes schema/lineage metadata, not row data.",
       "hasOfficialMcp": true,
       "endpoint": "https://dataplex.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-knowledge-catalog",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-dataform",
@@ -970,15 +1237,14 @@
       "category": "data",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Dataform (Official) MCP",
+      "description": "Official Dataform MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; can commit/push Git changes and run pipelines that write to BigQuery and bill jobs.",
       "hasOfficialMcp": true,
       "endpoint": "https://dataform.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-dataform",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-developer-knowledge",
@@ -986,31 +1252,29 @@
       "category": "documentation",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Developer Knowledge (Official) MCP",
+      "description": "Official Developer Knowledge MCP, vendor-hosted GA, read-only public Google developer docs. Own Google Cloud project + OAuth client (API key header also documented); answer_query is generative, check citations.",
       "hasOfficialMcp": true,
-      "endpoint": "https://developers.google.com/knowledge/mcp",
+      "endpoint": "https://developerknowledge.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-developer-knowledge",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-security-operations",
       "name": "Security Operations / Chronicle (Official)",
       "category": "security",
-      "status": "available",
+      "status": "planned",
       "hosting": "remote",
-      "description": "Official Security Operations / Chronicle (Official) MCP",
+      "description": "Planned: official Google SecOps MCP is regional-only (chronicle.<region>.rep.googleapis.com) and needs a paid SecOps tenant; per-region endpoint substitution is not supported yet. SOAR actions execute real responses.",
       "hasOfficialMcp": true,
-      "endpoint": "https://chronicle.googleapis.com/mcp",
+      "endpoint": "https://chronicle.<region>.rep.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-security-operations",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-agent-registry",
@@ -1018,15 +1282,14 @@
       "category": "ai",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Agent Registry (Official) MCP",
+      "description": "Official Agent Registry MCP, vendor-hosted. Own Google Cloud governance project, OAuth + IAM; registering agents/endpoints and access bindings is a supply-chain surface.",
       "hasOfficialMcp": true,
       "endpoint": "https://agentregistry.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-agent-registry",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-cloud-billing",
@@ -1034,15 +1297,14 @@
       "category": "finance",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Cloud Billing (Official) MCP",
+      "description": "Official Cloud Billing MCP, vendor-hosted Preview: billing account structure, IAM policy and price list, no spend/budget tools. Own Google Cloud project, OAuth + IAM; set_iam_policy is economic escalation.",
       "hasOfficialMcp": true,
       "endpoint": "https://cloudbilling.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-cloud-billing",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-backup-dr",
@@ -1050,15 +1312,14 @@
       "category": "infrastructure",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Backup and DR (Official) MCP",
+      "description": "Official Backup and DR MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM, no read-only scope; a restore can overwrite production data and vaults bill storage.",
       "hasOfficialMcp": true,
       "endpoint": "https://backupdr.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-backup-dr",
         "method": "oauth",
         "env": []
-      },
-      "priority": "low"
+      }
     },
     {
       "id": "google-cloud-asset",
@@ -1066,15 +1327,14 @@
       "category": "infrastructure",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Cloud Asset Inventory (Official) MCP",
+      "description": "Official Cloud Asset Inventory MCP, vendor-hosted Preview, mostly read-only. Own Google Cloud project, OAuth + IAM; IAM analysis export writes to BigQuery/GCS and can exfiltrate the inventory if the bucket is external.",
       "hasOfficialMcp": true,
       "endpoint": "https://cloudasset.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-cloud-asset",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     },
     {
       "id": "google-apigee",
@@ -1082,15 +1342,14 @@
       "category": "api",
       "status": "available",
       "hosting": "remote",
-      "description": "Official Apigee API Hub (Official) MCP",
+      "description": "Official Apigee API Hub MCP, vendor-hosted GA (API catalog, not Apigee runtime proxy management). Own Google Cloud project, OAuth + IAM, read-only scope by default.",
       "hasOfficialMcp": true,
       "endpoint": "https://apihub.googleapis.com/mcp",
       "auth": {
-        "provider": "google",
+        "provider": "google-apigee",
         "method": "oauth",
         "env": []
-      },
-      "priority": "medium"
+      }
     }
   ]
 }

@@ -239,11 +239,11 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
 
   gmail: {
     id: "gmail",
-    name: "Gmail",
+    name: "Gmail (Community)",
     category: "email",
     status: "available",
     hosting: "local",
-    description: "Read, send, search and manage Gmail messages",
+    description: "Community local Gmail MCP. Prefer google-gmail (official remote) for agents.",
     officialPackage: "@gongrzhe/server-gmail-autoauth-mcp",
     defaultApproval: "risky",
     accountRequirements: [
@@ -349,11 +349,11 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
 
   "google-drive": {
     id: "google-drive",
-    name: "Google Drive",
+    name: "Google Drive (Community)",
     category: "storage",
     status: "available",
     hosting: "local",
-    description: "List, search, read and manage Google Drive files",
+    description: "Community local Google Drive MCP. Prefer google-drive-official for agents.",
     officialPackage: "@modelcontextprotocol/server-gdrive",
     defaultApproval: "risky",
     accountRequirements: [
@@ -819,6 +819,135 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
     ],
   },
 
+  // ─── Batch 2 locals (verified 2026-12-12, not yet run live) ──
+
+  todoist: {
+    id: "todoist", name: "Todoist", category: "productivity",
+    status: "available", hosting: "local",
+    description: "Official Doist MCP, local stdio (never the local HTTP entrypoint). API key has full account rights; requires Node >= 24.",
+    upstream: "https://github.com/todoist/todoist-mcp",
+    officialPackage: "@todoist/mcp",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "todoist", provider: "todoist", authMethod: "api_key",
+      envKeys: ["TODOIST_API_KEY"],
+      description: "Todoist API key (full account rights)",
+    }],
+    server: {
+      name: "todoist", command: "npx",
+      args: ["-y", "-p", "@todoist/mcp@24.2.3", "todoist-mcp"],
+      transport: "stdio", env: {},
+    },
+    tools: [
+      tool("todoist", "find-tasks", "Find tasks", "risky"),
+      tool("todoist", "add-tasks", "Add tasks", "risky"),
+      tool("todoist", "update-tasks", "Update tasks", "risky"),
+      tool("todoist", "complete-tasks", "Complete tasks", "risky"),
+      tool("todoist", "delete-object", "Delete an object", "always"),
+    ],
+  },
+
+  "shopify-dev": {
+    id: "shopify-dev", name: "Shopify Dev", category: "development",
+    status: "available", hosting: "local",
+    description: "Official Shopify Dev MCP: docs, schemas and validation only \u2014 it does not manage a store. Telemetry opted out by default.",
+    upstream: "https://shopify.dev/docs/api/shopify-mcp",
+    officialPackage: "@shopify/dev-mcp",
+    defaultApproval: "risky",
+    server: {
+      name: "shopify-dev", command: "npx",
+      args: ["-y", "@shopify/dev-mcp@1.19.7"],
+      transport: "stdio", env: {"OPT_OUT_INSTRUMENTATION": "true"},
+    },
+    tools: [],
+  },
+
+  resend: {
+    id: "resend", name: "Resend", category: "email",
+    status: "available", hosting: "local",
+    description: "Official Resend MCP, local stdio. File reads confined to .omnimcp-attachments via --allowed-file-dirs; prefer a sending_access key scoped to one domain.",
+    upstream: "https://github.com/resend/resend-mcp",
+    officialPackage: "resend-mcp",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "resend", provider: "resend", authMethod: "api_key",
+      envKeys: ["RESEND_API_KEY"],
+      description: "Resend API key (sending_access, domain-scoped if possible)",
+    }],
+    server: {
+      name: "resend", command: "npx",
+      args: ["-y", "resend-mcp@2.36.2", "--allowed-file-dirs", ".omnimcp-attachments"],
+      transport: "stdio", env: {},
+    },
+    tools: [
+      tool("resend", "send-email", "Send an email", "always"),
+      tool("resend", "create-contact-import", "Import contacts from a file", "always"),
+    ],
+  },
+
+  reddit: {
+    id: "reddit", name: "Reddit", category: "social",
+    status: "available", hosting: "local",
+    description: "Community Reddit MCP, read-first and keyless by default; write tools need account credentials and stay off. Reddit API access is closing (declared expiry March 2027).",
+    upstream: "https://github.com/jordanburke/reddit-mcp-server",
+    officialPackage: "reddit-mcp-server",
+    defaultApproval: "risky",
+    server: {
+      name: "reddit", command: "npx",
+      args: ["-y", "reddit-mcp-server@2.0.3"],
+      transport: "stdio", env: {},
+    },
+    tools: [
+      tool("reddit", "browse_subreddit", "Browse a subreddit", "never"),
+      tool("reddit", "search_reddit", "Search Reddit", "never"),
+      tool("reddit", "get_post_comments", "Read post comments", "never"),
+      tool("reddit", "create_post", "Publish a post", "always"),
+      tool("reddit", "reply_to_post", "Reply to a post", "always"),
+    ],
+  },
+
+  youtube: {
+    id: "youtube", name: "YouTube", category: "media",
+    status: "planned", hosting: "local",
+    description: "Community YouTube MCP (~75 tools, own Google OAuth). Planned: OmniMCP cannot filter its toolset yet, and upload/comment/delete must stay always-gated.",
+    upstream: "https://github.com/eat-pray-ai/yutu",
+    officialPackage: "@eat-pray-ai/yutu",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "youtube", provider: "youtube", authMethod: "api_key",
+      envKeys: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+      description: "Your Google OAuth client id; Your Google OAuth client secret",
+    }],
+    tools: [],
+  },
+
+  mongodb: {
+    id: "mongodb", name: "MongoDB", category: "database",
+    status: "available", hosting: "local",
+    description: "Official MongoDB MCP, local stdio with --readOnly imposed. Use a read-only DB user, never an admin connection string.",
+    upstream: "https://github.com/mongodb-js/mongodb-mcp-server",
+    officialPackage: "mongodb-mcp-server",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "mongodb", provider: "mongodb", authMethod: "api_key",
+      envKeys: ["MDB_MCP_CONNECTION_STRING"],
+      description: "Connection string for a read-only MongoDB user",
+    }],
+    server: {
+      name: "mongodb", command: "npx",
+      args: ["-y", "mongodb-mcp-server@3.5.0", "--readOnly"],
+      transport: "stdio", env: {},
+    },
+    tools: [
+      tool("mongodb", "find", "Query documents", "risky"),
+      tool("mongodb", "aggregate", "Run an aggregation", "risky"),
+      tool("mongodb", "export", "Export data", "always"),
+      tool("mongodb", "insert-many", "Insert documents", "always"),
+      tool("mongodb", "update-many", "Update documents", "always"),
+      tool("mongodb", "delete-many", "Delete documents", "always"),
+    ],
+  },
+
   // ─── Hosted remote servers (Streamable HTTP + OAuth from the catalog) ──
   // Catalogued honestly as vendor-hosted, never self-hosted. Tool names
   // only where verified; the rest come from tools/list at runtime.
@@ -1098,6 +1227,1165 @@ export const APP_CATALOG: Record<string, AppDefinition> = {
       tool("jira", "deleteJiraComment", "Delete a comment", "always"),
       tool("jira", "createJiraProject", "Create a project", "always"),
       tool("jira", "manageJiraSprint", "Manage sprints", "always"),
+    ],
+  },
+
+  // ─── Batch 2 remotes + Miro (vendor-hosted, never self-hosted) ──
+
+  trello: {
+    id: "trello", name: "Trello", category: "productivity",
+    status: "available", hosting: "remote",
+    description: "Official Atlassian Trello MCP, vendor-hosted. Read permission only at consent where offered.",
+    endpoint: "https://mcp.trello.com/v1",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "trello", provider: "trello", authMethod: "oauth", envKeys: [],
+      description: "OAuth login at consent",
+    }],
+    server: {
+      name: "trello", url: "https://mcp.trello.com/v1", transport: "http",
+    },
+    tools: [
+      tool("trello", "trelloSearch", "Search Trello", "risky"),
+    ],
+  },
+
+  asana: {
+    id: "asana", name: "Asana", category: "productivity",
+    status: "available", hosting: "remote",
+    description: "Official Asana MCP, vendor-hosted. No dynamic registration and no read-only scope: pre-register an MCP app and enter its client id/secret.",
+    endpoint: "https://mcp.asana.com/v2/mcp",
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "asana", provider: "asana", authMethod: "oauth", envKeys: [],
+      description: "OAuth (OAuth (own MCP app))",
+    }],
+    server: {
+      name: "asana", url: "https://mcp.asana.com/v2/mcp", transport: "http",
+    },
+    tools: [
+      tool("asana", "search_objects", "Search Asana objects", "risky"),
+      tool("asana", "get_task", "Get a task", "risky"),
+      tool("asana", "create_tasks", "Create tasks", "risky"),
+      tool("asana", "add_comment", "Comment (visible to others)", "always"),
+      tool("asana", "delete_task", "Delete a task", "always"),
+      tool("asana", "delete_record", "Delete a record (irreversible)", "always"),
+    ],
+  },
+
+  clickup: {
+    id: "clickup", name: "ClickUp", category: "productivity",
+    status: "available", hosting: "remote",
+    description: "Official ClickUp MCP, vendor-hosted, OAuth 2.1 PKCE with dynamic registration.",
+    endpoint: "https://mcp.clickup.com/mcp",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "clickup", provider: "clickup", authMethod: "oauth", envKeys: [],
+      description: "OAuth login at consent",
+    }],
+    server: {
+      name: "clickup", url: "https://mcp.clickup.com/mcp", transport: "http",
+    },
+    tools: [],
+  },
+
+  canva: {
+    id: "canva", name: "Canva", category: "design",
+    status: "available", hosting: "remote",
+    description: "Official Canva MCP, vendor-hosted. Needs an app registered in the Canva Developer Portal (client id/secret).",
+    endpoint: "https://api.canva.com/connect/v1/mcp",
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "canva", provider: "canva", authMethod: "oauth", envKeys: [],
+      description: "OAuth (OAuth (own Canva app))",
+    }],
+    server: {
+      name: "canva", url: "https://api.canva.com/connect/v1/mcp", transport: "http",
+    },
+    tools: [
+      tool("canva", "search-designs", "Search designs", "risky"),
+      tool("canva", "get-design", "Get a design", "risky"),
+      tool("canva", "generate-design", "Generate a design (AI credits)", "risky"),
+      tool("canva", "create-design", "Create a design", "risky"),
+      tool("canva", "export-design", "Export a design", "always"),
+      tool("canva", "comment-on-design", "Comment on a design", "always"),
+      tool("canva", "publish-brand-template", "Publish a brand template", "always"),
+    ],
+  },
+
+  hubspot: {
+    id: "hubspot", name: "HubSpot", category: "crm",
+    status: "available", hosting: "remote",
+    description: "Official HubSpot MCP, vendor-hosted. Create an MCP connector in your HubSpot account first (client id/secret); customer data reads are never free.",
+    endpoint: "https://mcp.hubspot.com",
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "hubspot", provider: "hubspot", authMethod: "oauth", envKeys: [],
+      description: "OAuth (OAuth (own connector))",
+    }],
+    server: {
+      name: "hubspot", url: "https://mcp.hubspot.com", transport: "http",
+    },
+    tools: [
+      tool("hubspot", "search_crm_objects", "Search CRM objects", "risky"),
+      tool("hubspot", "get_crm_objects", "Get CRM objects", "risky"),
+      tool("hubspot", "manage_crm_objects", "Create/update CRM objects", "risky"),
+      tool("hubspot", "get_user_details", "Current user details", "risky"),
+    ],
+  },
+
+  stripe: {
+    id: "stripe", name: "Stripe", category: "payments",
+    status: "available", hosting: "remote",
+    description: "Official Stripe MCP, vendor-hosted. Use sandbox and read-only permissions first; every write (refunds, payments, cancellations) is always-gated.",
+    endpoint: "https://mcp.stripe.com",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "stripe", provider: "stripe", authMethod: "oauth", envKeys: [],
+      description: "OAuth (OAuth (sandbox first))",
+    }],
+    server: {
+      name: "stripe", url: "https://mcp.stripe.com", transport: "http",
+    },
+    tools: [
+      tool("stripe", "stripe_api_search", "Search Stripe docs/API", "never"),
+      tool("stripe", "stripe_api_details", "API details", "never"),
+      tool("stripe", "stripe_api_read", "Read account data", "risky"),
+      tool("stripe", "get_balance_summary", "Balance summary", "risky"),
+      tool("stripe", "stripe_api_write", "Write: refunds, payments, cancellations", "always"),
+      tool("stripe", "send_money", "Send money", "always"),
+      tool("stripe", "transfer_money", "Transfer money", "always"),
+    ],
+  },
+
+  salesforce: {
+    id: "salesforce", name: "Salesforce", category: "crm",
+    status: "available", hosting: "remote",
+    description: "Official Salesforce hosted MCP (read-only sobject-reads server), vendor-hosted. Enterprise plan or above, admin enablement and usage billing apply.",
+    endpoint: "https://api.salesforce.com/platform/mcp/v1/platform/sobject-reads",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "salesforce", provider: "salesforce", authMethod: "oauth", envKeys: [],
+      description: "OAuth (OAuth (Enterprise+))",
+    }],
+    server: {
+      name: "salesforce", url: "https://api.salesforce.com/platform/mcp/v1/platform/sobject-reads", transport: "http",
+    },
+    tools: [],
+  },
+
+  zendesk: {
+    id: "zendesk", name: "Zendesk", category: "support",
+    status: "planned", hosting: "remote",
+    description: "Official Zendesk Bridge MCP in Early Access, vendor-hosted with a per-account URL. Planned: OmniMCP cannot substitute your account host yet.",
+    endpoint: "https://<account>.zendesk.com/mcp",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "zendesk", provider: "zendesk", authMethod: "oauth", envKeys: [],
+      description: "OAuth (OAuth (EAP))",
+    }],
+    tools: [],
+  },
+
+  intercom: {
+    id: "intercom", name: "Intercom", category: "support",
+    status: "available", hosting: "remote",
+    description: "Official Intercom MCP, vendor-hosted (US endpoint; EU at mcp.eu.intercom.com). Customer conversations are sensitive reads.",
+    endpoint: "https://mcp.intercom.com/mcp",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "intercom", provider: "intercom", authMethod: "oauth", envKeys: [],
+      description: "OAuth login at consent",
+    }],
+    server: {
+      name: "intercom", url: "https://mcp.intercom.com/mcp", transport: "http",
+    },
+    tools: [],
+  },
+
+  mailchimp: {
+    id: "mailchimp", name: "Mailchimp", category: "email",
+    status: "available", hosting: "remote",
+    description: "Official Mailchimp MCP, vendor-hosted. Keep Read on and Write/Send off at consent; test and schedule actions are always-gated.",
+    endpoint: "https://mcp.mailchimp.com/mcp",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "mailchimp", provider: "mailchimp", authMethod: "oauth", envKeys: [],
+      description: "OAuth (OAuth (Read only))",
+    }],
+    server: {
+      name: "mailchimp", url: "https://mcp.mailchimp.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("mailchimp", "mailchimp_post_campaigns", "Create a campaign draft", "risky"),
+    ],
+  },
+
+  "twilio-docs": {
+    id: "twilio-docs", name: "Twilio Docs", category: "development",
+    status: "available", hosting: "remote",
+    description: "Official Twilio Docs MCP, vendor-hosted, no auth: documentation search only \u2014 it cannot send SMS or touch your account.",
+    endpoint: "https://mcp.twilio.com/docs",
+    defaultApproval: "never",
+    server: {
+      name: "twilio-docs", url: "https://mcp.twilio.com/docs", transport: "http", noAuth: true,
+    },
+    tools: [
+      tool("twilio-docs", "twilio__search", "Search Twilio docs", "never"),
+      tool("twilio-docs", "twilio__retrieve", "Retrieve a docs page", "never"),
+    ],
+  },
+
+  "whatsapp-business": {
+    id: "whatsapp-business", name: "WhatsApp Business", category: "communication",
+    status: "available", hosting: "remote",
+    description: "Official Meta WhatsApp Business MCP (beta), vendor-hosted, Business accounts only \u2014 personal WhatsApp bridges are excluded (ban risk). Declared for development/test.",
+    endpoint: "https://mcp.facebook.com/whatsapp_business_tools",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "whatsapp-business", provider: "whatsapp-business", authMethod: "oauth", envKeys: [],
+      description: "OAuth (OAuth (Business))",
+    }],
+    server: {
+      name: "whatsapp-business", url: "https://mcp.facebook.com/whatsapp_business_tools", transport: "http",
+    },
+    tools: [
+      tool("whatsapp-business", "whatsapp_biz_send_message", "Send a WhatsApp message", "always"),
+    ],
+  },
+
+  "google-sheets": {
+    id: "google-sheets", name: "Google Sheets", category: "productivity",
+    status: "available", hosting: "remote",
+    description: "Official Google Sheets MCP, vendor-hosted. Needs your own Google Cloud project; spreadsheets.readonly scope by default. Cell content is untrusted input.",
+    endpoint: "https://sheetsmcp.googleapis.com/mcp/v1",
+    oauthScopes: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-sheets", provider: "google-sheets", authMethod: "oauth", envKeys: [],
+      description: "OAuth (OAuth (own Google project))",
+    }],
+    server: {
+      name: "google-sheets", url: "https://sheetsmcp.googleapis.com/mcp/v1", transport: "http",
+    },
+    tools: [
+      tool("google-sheets", "get_spreadsheet", "Get a spreadsheet", "risky"),
+      tool("google-sheets", "get_values", "Read cell values", "risky"),
+      tool("google-sheets", "append_values", "Append values", "risky"),
+      tool("google-sheets", "update_values", "Update values", "risky"),
+      tool("google-sheets", "batch_clear_values", "Clear values in bulk", "always"),
+    ],
+  },
+
+  miro: {
+    id: "miro", name: "Miro", category: "design",
+    status: "available", hosting: "remote",
+    description: "Official Miro MCP, vendor-hosted (public beta), OAuth 2.1 with dynamic registration, one team per connection. Enterprise admins must enable it.",
+    upstream: "https://developers.miro.com/docs/mcp-intro",
+    endpoint: "https://mcp.miro.com",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "miro", provider: "miro", authMethod: "oauth", envKeys: [],
+      description: "OAuth login at consent",
+    }],
+    server: {
+      name: "miro", url: "https://mcp.miro.com", transport: "http",
+    },
+    tools: [
+      tool("miro", "board_create", "Create a board", "risky"),
+      tool("miro", "layout_create", "Create board items", "risky"),
+      tool("miro", "layout_update", "Update board items", "risky"),
+      tool("miro", "context_get", "Read board context", "risky"),
+    ],
+  },
+  "google-gmail": {
+    id: "google-gmail", name: "Gmail (Official)", category: "email",
+    status: "available", hosting: "remote",
+    description: "Official Gmail MCP, vendor-hosted GA. Own Google Cloud project + OAuth client (no dynamic registration), read-only scope by default; send/reply/forward need elicitation approval.",
+    endpoint: "https://gmailmcp.googleapis.com/mcp/v1",
+    oauthScopes: ["https://www.googleapis.com/auth/gmail.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-gmail", provider: "google-gmail", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-gmail", url: "https://gmailmcp.googleapis.com/mcp/v1", transport: "http",
+    },
+    tools: [
+      tool("google-gmail", "search_threads", "search threads", "risky"),
+      tool("google-gmail", "get_thread", "get thread", "risky"),
+      tool("google-gmail", "create_draft", "create draft", "risky"),
+      tool("google-gmail", "send_message", "send message", "always"),
+      tool("google-gmail", "reply", "reply", "always"),
+      tool("google-gmail", "forward", "forward", "always"),
+      tool("google-gmail", "trash_message", "trash message", "always"),
+    ],
+  },
+
+  "google-drive-official": {
+    id: "google-drive-official", name: "Google Drive (Official)", category: "storage",
+    status: "available", hosting: "remote",
+    description: "Official Google Drive MCP, vendor-hosted GA. Own Google Cloud project + OAuth client (no dynamic registration), read-only scope by default; share/upload need elicitation approval.",
+    endpoint: "https://drivemcp.googleapis.com/mcp/v1",
+    oauthScopes: ["https://www.googleapis.com/auth/drive.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-drive-official", provider: "google-drive-official", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-drive-official", url: "https://drivemcp.googleapis.com/mcp/v1", transport: "http",
+    },
+    tools: [
+      tool("google-drive-official", "search_files", "search files", "risky"),
+      tool("google-drive-official", "read_file_content", "read file content", "risky"),
+      tool("google-drive-official", "create_file", "create file", "risky"),
+      tool("google-drive-official", "share_file", "share file", "always"),
+      tool("google-drive-official", "upload_file_revision", "upload file revision", "always"),
+      tool("google-drive-official", "trash_file", "trash file", "always"),
+    ],
+  },
+
+  "google-docs": {
+    id: "google-docs", name: "Google Docs (Official)", category: "productivity",
+    status: "available", hosting: "remote",
+    description: "Official Google Docs MCP, vendor-hosted GA. Own Google Cloud project + OAuth client, read-only scopes by default; document content is untrusted input.",
+    endpoint: "https://docsmcp.googleapis.com/mcp/v1",
+    oauthScopes: ["https://www.googleapis.com/auth/documents.readonly", "https://www.googleapis.com/auth/drive.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-docs", provider: "google-docs", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-docs", url: "https://docsmcp.googleapis.com/mcp/v1", transport: "http",
+    },
+    tools: [
+      tool("google-docs", "read_doc", "read doc", "risky"),
+      tool("google-docs", "update_doc", "update doc", "risky"),
+    ],
+  },
+
+  "google-slides": {
+    id: "google-slides", name: "Google Slides (Official)", category: "productivity",
+    status: "available", hosting: "remote",
+    description: "Official Google Slides MCP, vendor-hosted GA. Own Google Cloud project + OAuth client, read-only scopes by default.",
+    endpoint: "https://slidesmcp.googleapis.com/mcp/v1",
+    oauthScopes: ["https://www.googleapis.com/auth/presentations.readonly", "https://www.googleapis.com/auth/drive.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-slides", provider: "google-slides", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-slides", url: "https://slidesmcp.googleapis.com/mcp/v1", transport: "http",
+    },
+    tools: [
+      tool("google-slides", "read_presentation", "read presentation", "risky"),
+      tool("google-slides", "read_slide_page", "read slide page", "risky"),
+      tool("google-slides", "update_presentation", "update presentation", "risky"),
+    ],
+  },
+
+  "google-chat": {
+    id: "google-chat", name: "Google Chat (Official)", category: "communication",
+    status: "available", hosting: "remote",
+    description: "Official Google Chat MCP, vendor-hosted GA. Own Google Cloud project + OAuth client, read-only scopes by default; writes need a configured Chat app and elicitation approval.",
+    endpoint: "https://chatmcp.googleapis.com/mcp/v1",
+    oauthScopes: ["https://www.googleapis.com/auth/chat.spaces.readonly", "https://www.googleapis.com/auth/chat.memberships.readonly", "https://www.googleapis.com/auth/chat.messages.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-chat", provider: "google-chat", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-chat", url: "https://chatmcp.googleapis.com/mcp/v1", transport: "http",
+    },
+    tools: [
+      tool("google-chat", "search_messages", "search messages", "risky"),
+      tool("google-chat", "list_messages", "list messages", "risky"),
+      tool("google-chat", "send_message", "send message", "always"),
+    ],
+  },
+
+  "google-tasks": {
+    id: "google-tasks", name: "Google Tasks (Official)", category: "productivity",
+    status: "available", hosting: "remote",
+    description: "Official Google Tasks MCP, vendor-hosted GA. Own Google Cloud project + OAuth client, read-only scope by default.",
+    endpoint: "https://tasksmcp.googleapis.com/mcp/v1",
+    oauthScopes: ["https://www.googleapis.com/auth/tasks.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-tasks", provider: "google-tasks", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-tasks", url: "https://tasksmcp.googleapis.com/mcp/v1", transport: "http",
+    },
+    tools: [
+      tool("google-tasks", "list_task_lists", "list task lists", "risky"),
+      tool("google-tasks", "list_tasks", "list tasks", "risky"),
+      tool("google-tasks", "create_task", "create task", "risky"),
+      tool("google-tasks", "complete_task", "complete task", "risky"),
+      tool("google-tasks", "delete_task", "delete task", "always"),
+    ],
+  },
+
+  "google-people": {
+    id: "google-people", name: "Google People / Contacts (Official)", category: "productivity",
+    status: "available", hosting: "remote",
+    description: "Official People API MCP, vendor-hosted GA, read-only tools only. Own Google Cloud project + OAuth client; exposes personal contacts and org directory (third-party PII).",
+    endpoint: "https://people.googleapis.com/mcp/v1",
+    oauthScopes: ["https://www.googleapis.com/auth/directory.readonly", "https://www.googleapis.com/auth/userinfo.profile", "https://www.googleapis.com/auth/contacts.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-people", provider: "google-people", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-people", url: "https://people.googleapis.com/mcp/v1", transport: "http",
+    },
+    tools: [
+      tool("google-people", "get_user_profile", "get user profile", "risky"),
+      tool("google-people", "search_contacts", "search contacts", "risky"),
+      tool("google-people", "search_directory_people", "search directory people", "risky"),
+    ],
+  },
+
+  "google-bigquery": {
+    id: "google-bigquery", name: "BigQuery (Official)", category: "database",
+    status: "available", hosting: "remote",
+    description: "Official BigQuery MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM (roles/mcp.toolUser plus BigQuery roles); execute_sql can run DML/DDL and queries bill the project.",
+    endpoint: "https://bigquery.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/bigquery"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-bigquery", provider: "google-bigquery", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-bigquery", url: "https://bigquery.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-bigquery", "list_dataset_ids", "list dataset ids", "risky"),
+      tool("google-bigquery", "list_table_ids", "list table ids", "risky"),
+      tool("google-bigquery", "execute_sql_readonly", "execute sql readonly", "risky"),
+      tool("google-bigquery", "execute_sql", "execute sql", "always"),
+      tool("google-bigquery", "cancel_job", "cancel job", "risky"),
+    ],
+  },
+
+  "google-cloud-storage": {
+    id: "google-cloud-storage", name: "Cloud Storage (Official)", category: "storage",
+    status: "available", hosting: "remote",
+    description: "Official Cloud Storage MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; read-only scope by default.",
+    endpoint: "https://storage.googleapis.com/storage/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/devstorage.read_only"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-cloud-storage", provider: "google-cloud-storage", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-cloud-storage", url: "https://storage.googleapis.com/storage/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-cloud-storage", "list_buckets", "list buckets", "risky"),
+      tool("google-cloud-storage", "list_objects", "list objects", "risky"),
+      tool("google-cloud-storage", "read_object", "read object", "risky"),
+      tool("google-cloud-storage", "create_bucket", "create bucket", "risky"),
+      tool("google-cloud-storage", "write_text", "write text", "risky"),
+      tool("google-cloud-storage", "delete_object", "delete object", "always"),
+      tool("google-cloud-storage", "delete_bucket", "delete bucket", "always"),
+    ],
+  },
+
+  "google-cloud-run": {
+    id: "google-cloud-run", name: "Cloud Run (Official)", category: "infrastructure",
+    status: "available", hosting: "remote",
+    description: "Official Cloud Run MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; read-only scope by default, deploys can expose public services and bill runtime.",
+    endpoint: "https://run.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/run.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-cloud-run", provider: "google-cloud-run", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-cloud-run", url: "https://run.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-cloud-run", "list_services", "list services", "risky"),
+      tool("google-cloud-run", "get_service", "get service", "risky"),
+      tool("google-cloud-run", "deploy_service_from_image", "deploy service from image", "always"),
+      tool("google-cloud-run", "deploy_service_from_archive", "deploy service from archive", "always"),
+      tool("google-cloud-run", "deploy_service_from_file_contents", "deploy service from file contents", "always"),
+    ],
+  },
+
+  "google-compute-engine": {
+    id: "google-compute-engine", name: "Compute Engine (Official)", category: "infrastructure",
+    status: "available", hosting: "remote",
+    description: "Official Compute Engine MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; read-only scope by default, write tools can create/delete/stop VMs and bill GPU capacity.",
+    endpoint: "https://compute.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/compute.read-only"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-compute-engine", provider: "google-compute-engine", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-compute-engine", url: "https://compute.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-compute-engine", "list_instances", "list instances", "risky"),
+      tool("google-compute-engine", "get_instance", "get instance", "risky"),
+      tool("google-compute-engine", "create_instance", "create instance", "always"),
+      tool("google-compute-engine", "delete_instance", "delete instance", "always"),
+      tool("google-compute-engine", "start_instance", "start instance", "always"),
+      tool("google-compute-engine", "stop_instance", "stop instance", "always"),
+      tool("google-compute-engine", "reset_instance", "reset instance", "always"),
+    ],
+  },
+
+  "google-firestore": {
+    id: "google-firestore", name: "Firestore (Official)", category: "database",
+    status: "available", hosting: "remote",
+    description: "Official Firestore MCP, vendor-hosted (Native mode). Own Google Cloud project, OAuth + IAM with full cloud-platform scope: contain with least-privilege IAM roles. Delete tools are destructive.",
+    endpoint: "https://firestore.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-firestore", provider: "google-firestore", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-firestore", url: "https://firestore.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-firestore", "list_documents", "list documents", "risky"),
+      tool("google-firestore", "get_document", "get document", "risky"),
+      tool("google-firestore", "add_document", "add document", "risky"),
+      tool("google-firestore", "update_document", "update document", "risky"),
+      tool("google-firestore", "delete_document", "delete document", "always"),
+      tool("google-firestore", "delete_database", "delete database", "always"),
+      tool("google-firestore", "delete_backup", "delete backup", "always"),
+    ],
+  },
+
+  "google-cloud-sql": {
+    id: "google-cloud-sql", name: "Cloud SQL (Official)", category: "database",
+    status: "available", hosting: "remote",
+    description: "Official Cloud SQL MCP, vendor-hosted, read-only toolset endpoint imposed. Own Google Cloud project, OAuth + IAM; full toolset (provisioning, restore, users) is not the default here.",
+    endpoint: "https://sqladmin.googleapis.com/mcp/readonly",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-cloud-sql", provider: "google-cloud-sql", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-cloud-sql", url: "https://sqladmin.googleapis.com/mcp/readonly", transport: "http",
+    },
+    tools: [
+      tool("google-cloud-sql", "list_instances", "list instances", "risky"),
+      tool("google-cloud-sql", "get_instance", "get instance", "risky"),
+      tool("google-cloud-sql", "execute_sql_readonly", "execute sql readonly", "risky"),
+    ],
+  },
+
+  "google-gke": {
+    id: "google-gke", name: "GKE (Official)", category: "infrastructure",
+    status: "available", hosting: "remote",
+    description: "Official GKE MCP, vendor-hosted, read-only toolset endpoint imposed. Own Google Cloud project, OAuth + IAM; the default endpoint exposes mutating cluster tools and is not used here.",
+    endpoint: "https://container.googleapis.com/mcp/read-only",
+    oauthScopes: ["https://www.googleapis.com/auth/container.read-only"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-gke", provider: "google-gke", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-gke", url: "https://container.googleapis.com/mcp/read-only", transport: "http",
+    },
+    tools: [
+      tool("google-gke", "list_clusters", "list clusters", "risky"),
+      tool("google-gke", "get_cluster", "get cluster", "risky"),
+      tool("google-gke", "list_k8s_resources", "list k8s resources", "risky"),
+      tool("google-gke", "get_k8s_resource", "get k8s resource", "risky"),
+    ],
+  },
+
+  "google-cloud-logging": {
+    id: "google-cloud-logging", name: "Cloud Logging (Official)", category: "observability",
+    status: "available", hosting: "remote",
+    description: "Official Cloud Logging MCP, vendor-hosted, read-only tools. Own Google Cloud project, OAuth + IAM; Google documents admin/write roles, and logs can contain sensitive data.",
+    endpoint: "https://logging.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/logging.write"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-cloud-logging", provider: "google-cloud-logging", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-cloud-logging", url: "https://logging.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-cloud-logging", "list_log_entries", "list log entries", "risky"),
+      tool("google-cloud-logging", "list_log_names", "list log names", "risky"),
+      tool("google-cloud-logging", "list_buckets", "list buckets", "risky"),
+      tool("google-cloud-logging", "list_views", "list views", "risky"),
+    ],
+  },
+
+  "google-cloud-monitoring": {
+    id: "google-cloud-monitoring", name: "Cloud Monitoring (Official)", category: "observability",
+    status: "available", hosting: "remote",
+    description: "Official Cloud Monitoring MCP, vendor-hosted, read-only tools. Own Google Cloud project, OAuth + IAM; Google documents admin/write roles.",
+    endpoint: "https://monitoring.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/monitoring.write"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-cloud-monitoring", provider: "google-cloud-monitoring", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-cloud-monitoring", url: "https://monitoring.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-cloud-monitoring", "list_timeseries", "list timeseries", "risky"),
+      tool("google-cloud-monitoring", "query_range", "query range", "risky"),
+      tool("google-cloud-monitoring", "list_alert_policies", "list alert policies", "risky"),
+      tool("google-cloud-monitoring", "list_dashboards", "list dashboards", "risky"),
+    ],
+  },
+
+  "google-iam": {
+    id: "google-iam", name: "IAM (Official)", category: "security",
+    status: "available", hosting: "remote",
+    description: "Official IAM MCP, vendor-hosted: custom roles and deny policies at project level only. Own Google Cloud project, OAuth + IAM; a wrong deny policy can lock out access.",
+    endpoint: "https://iam.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/iam"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-iam", provider: "google-iam", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-iam", url: "https://iam.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-iam", "list_roles", "list roles", "risky"),
+      tool("google-iam", "get_role", "get role", "risky"),
+      tool("google-iam", "create_role", "create role", "always"),
+      tool("google-iam", "update_role", "update role", "always"),
+      tool("google-iam", "delete_role", "delete role", "always"),
+      tool("google-iam", "create_deny_policy", "create deny policy", "always"),
+      tool("google-iam", "delete_deny_policy", "delete deny policy", "always"),
+    ],
+  },
+
+  "google-pubsub": {
+    id: "google-pubsub", name: "Pub/Sub (Official)", category: "messaging",
+    status: "available", hosting: "remote",
+    description: "Official Pub/Sub MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; publish injects real messages, deletes can drop queued messages. No consume tool.",
+    endpoint: "https://pubsub.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/pubsub"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-pubsub", provider: "google-pubsub", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-pubsub", url: "https://pubsub.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-pubsub", "list_topics", "list topics", "risky"),
+      tool("google-pubsub", "list_subscriptions", "list subscriptions", "risky"),
+      tool("google-pubsub", "publish", "publish", "always"),
+      tool("google-pubsub", "create_topic", "create topic", "risky"),
+      tool("google-pubsub", "delete_topic", "delete topic", "always"),
+      tool("google-pubsub", "delete_subscription", "delete subscription", "always"),
+      tool("google-pubsub", "delete_snapshot", "delete snapshot", "always"),
+    ],
+  },
+
+  "google-maps": {
+    id: "google-maps", name: "Google Maps (Official)", category: "location",
+    status: "available", hosting: "remote",
+    description: "Official Google Maps MCP (Maps Experience agent tools), vendor-hosted, read-only. Own Google Cloud project with billing; calls are billed per request and Pro options cost more. Google Maps attribution required.",
+    endpoint: "https://mapstools.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/maps-platform.mapstools"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-maps", provider: "google-maps", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-maps", url: "https://mapstools.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-maps", "search_places", "search places", "risky"),
+      tool("google-maps", "compute_routes", "compute routes", "risky"),
+      tool("google-maps", "search_along_route", "search along route", "risky"),
+      tool("google-maps", "lookup_weather", "lookup weather", "risky"),
+      tool("google-maps", "resolve_names", "resolve names", "risky"),
+    ],
+  },
+
+  "google-alloydb": {
+    id: "google-alloydb", name: "AlloyDB (Official)", category: "database",
+    status: "available", hosting: "remote",
+    description: "Official AlloyDB MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM with full cloud-platform scope: contain with least-privilege roles. Clusters bill real money; execute_sql can run DDL.",
+    endpoint: "https://alloydb.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-alloydb", provider: "google-alloydb", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-alloydb", url: "https://alloydb.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-alloydb", "list_clusters", "list clusters", "risky"),
+      tool("google-alloydb", "get_cluster", "get cluster", "risky"),
+      tool("google-alloydb", "execute_sql_readonly", "execute sql readonly", "risky"),
+      tool("google-alloydb", "execute_sql", "execute sql", "always"),
+      tool("google-alloydb", "create_cluster", "create cluster", "always"),
+      tool("google-alloydb", "restore_cluster", "restore cluster", "always"),
+      tool("google-alloydb", "import_data", "import data", "always"),
+      tool("google-alloydb", "export_data", "export data", "always"),
+    ],
+  },
+
+  "google-spanner": {
+    id: "google-spanner", name: "Spanner (Official)", category: "database",
+    status: "available", hosting: "remote",
+    description: "Official Spanner MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; instances are costly and schema updates apply live.",
+    endpoint: "https://spanner.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/spanner.data"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-spanner", provider: "google-spanner", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-spanner", url: "https://spanner.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-spanner", "list_instances", "list instances", "risky"),
+      tool("google-spanner", "list_databases", "list databases", "risky"),
+      tool("google-spanner", "execute_sql_readonly", "execute sql readonly", "risky"),
+      tool("google-spanner", "execute_sql", "execute sql", "always"),
+      tool("google-spanner", "commit", "commit", "always"),
+      tool("google-spanner", "update_database_schema", "update database schema", "always"),
+      tool("google-spanner", "create_instance", "create instance", "always"),
+      tool("google-spanner", "create_database", "create database", "always"),
+    ],
+  },
+
+  "google-bigtable": {
+    id: "google-bigtable", name: "Bigtable Admin (Official)", category: "database",
+    status: "available", hosting: "remote",
+    description: "Official Bigtable Admin MCP, vendor-hosted: manages instances/tables, does not query data (separate Data endpoint). Own Google Cloud project, OAuth + IAM; deletes are destructive.",
+    endpoint: "https://bigtableadmin.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/bigtable.admin"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-bigtable", provider: "google-bigtable", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-bigtable", url: "https://bigtableadmin.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-bigtable", "list_instances", "list instances", "risky"),
+      tool("google-bigtable", "list_tables", "list tables", "risky"),
+      tool("google-bigtable", "create_instance", "create instance", "always"),
+      tool("google-bigtable", "delete_instance", "delete instance", "always"),
+      tool("google-bigtable", "create_table", "create table", "always"),
+      tool("google-bigtable", "delete_table", "delete table", "always"),
+    ],
+  },
+
+  "google-cloud-trace": {
+    id: "google-cloud-trace", name: "Cloud Trace (Official)", category: "observability",
+    status: "available", hosting: "remote",
+    description: "Official Cloud Trace MCP, vendor-hosted, read-only. Own Google Cloud project, OAuth + IAM; spans can contain URLs, headers and sensitive attributes.",
+    endpoint: "https://cloudtrace.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-cloud-trace", provider: "google-cloud-trace", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-cloud-trace", url: "https://cloudtrace.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-cloud-trace", "list_traces", "list traces", "risky"),
+      tool("google-cloud-trace", "get_trace", "get trace", "risky"),
+    ],
+  },
+
+  "google-error-reporting": {
+    id: "google-error-reporting", name: "Error Reporting (Official)", category: "observability",
+    status: "available", hosting: "remote",
+    description: "Official Error Reporting MCP, vendor-hosted, read-only aggregate stats. Own Google Cloud project, OAuth + IAM; stack traces can leak internals.",
+    endpoint: "https://clouderrorreporting.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-error-reporting", provider: "google-error-reporting", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-error-reporting", url: "https://clouderrorreporting.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-error-reporting", "list_group_stats", "list group stats", "risky"),
+    ],
+  },
+
+  "google-resource-manager": {
+    id: "google-resource-manager", name: "Cloud Resource Manager (Official)", category: "infrastructure",
+    status: "available", hosting: "remote",
+    description: "Official Cloud Resource Manager MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM, broad cloud-platform scope only; IAM policy toolsets are Preview and can grant or revoke project/org access.",
+    endpoint: "https://cloudresourcemanager.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-resource-manager", provider: "google-resource-manager", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-resource-manager", url: "https://cloudresourcemanager.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-resource-manager", "search_projects", "search projects", "risky"),
+      tool("google-resource-manager", "get_project_iam_policy", "get project iam policy", "risky"),
+      tool("google-resource-manager", "set_project_iam_policy", "set project iam policy", "always"),
+      tool("google-resource-manager", "set_folder_iam_policy", "set folder iam policy", "always"),
+      tool("google-resource-manager", "set_organization_iam_policy", "set organization iam policy", "always"),
+    ],
+  },
+
+  "google-filestore": {
+    id: "google-filestore", name: "Filestore (Official)", category: "storage",
+    status: "available", hosting: "remote",
+    description: "Official Filestore MCP, vendor-hosted: snapshots and backups, no instance create/delete in the reference. Own Google Cloud project, OAuth + IAM; no read-only scope, separate with IAM roles.",
+    endpoint: "https://file.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-filer"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-filestore", provider: "google-filestore", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-filestore", url: "https://file.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-filestore", "list_instances", "list instances", "risky"),
+      tool("google-filestore", "get_instance", "get instance", "risky"),
+      tool("google-filestore", "list_snapshots", "list snapshots", "risky"),
+      tool("google-filestore", "create_snapshot", "create snapshot", "always"),
+      tool("google-filestore", "create_backup", "create backup", "always"),
+    ],
+  },
+
+  "google-api-keys": {
+    id: "google-api-keys", name: "API Keys (Official)", category: "security",
+    status: "available", hosting: "remote",
+    description: "Official API Keys MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; can create keys and read existing key strings, so every call needs exact approval.",
+    endpoint: "https://apikeys.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/apikeys"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-api-keys", provider: "google-api-keys", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-api-keys", url: "https://apikeys.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-api-keys", "apikeys_list", "apikeys list", "always"),
+      tool("google-api-keys", "apikeys_get", "apikeys get", "always"),
+      tool("google-api-keys", "apikeys_create", "apikeys create", "always"),
+      tool("google-api-keys", "apikeys_update", "apikeys update", "always"),
+      tool("google-api-keys", "apikeys_delete", "apikeys delete", "always"),
+      tool("google-api-keys", "apikeys_get_key_string", "apikeys get key string", "always"),
+    ],
+  },
+
+  "google-cloud-quotas": {
+    id: "google-cloud-quotas", name: "Cloud Quotas (Official)", category: "infrastructure",
+    status: "available", hosting: "remote",
+    description: "Official Cloud Quotas MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM, read-only scope by default; quota increases remove cost brakes (e.g. GPUs).",
+    endpoint: "https://cloudquotas.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloudquotas.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-cloud-quotas", provider: "google-cloud-quotas", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-cloud-quotas", url: "https://cloudquotas.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-cloud-quotas", "get_quota", "get quota", "risky"),
+      tool("google-cloud-quotas", "list_quotas", "list quotas", "risky"),
+      tool("google-cloud-quotas", "create_quota_preference", "create quota preference", "always"),
+      tool("google-cloud-quotas", "update_quota_preference", "update quota preference", "always"),
+    ],
+  },
+
+  "google-knowledge-catalog": {
+    id: "google-knowledge-catalog", name: "Knowledge Catalog / Dataplex (Official)", category: "data",
+    status: "available", hosting: "remote",
+    description: "Official Knowledge Catalog (Dataplex) MCP, vendor-hosted, read-only metadata search on the base toolset. Own Google Cloud project, OAuth + IAM; exposes schema/lineage metadata, not row data.",
+    endpoint: "https://dataplex.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-knowledge-catalog", provider: "google-knowledge-catalog", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-knowledge-catalog", url: "https://dataplex.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-knowledge-catalog", "search_entries", "search entries", "risky"),
+      tool("google-knowledge-catalog", "lookup_context", "lookup context", "risky"),
+      tool("google-knowledge-catalog", "lookup_entry", "lookup entry", "risky"),
+    ],
+  },
+
+  "google-dataform": {
+    id: "google-dataform", name: "Dataform (Official)", category: "data",
+    status: "available", hosting: "remote",
+    description: "Official Dataform MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM; can commit/push Git changes and run pipelines that write to BigQuery and bill jobs.",
+    endpoint: "https://dataform.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-dataform", provider: "google-dataform", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-dataform", url: "https://dataform.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-dataform", "list_repositories", "list repositories", "risky"),
+      tool("google-dataform", "read_repository_file", "read repository file", "risky"),
+      tool("google-dataform", "commit_repository_changes", "commit repository changes", "always"),
+      tool("google-dataform", "push_git_commits", "push git commits", "always"),
+      tool("google-dataform", "create_workflow_invocation", "create workflow invocation", "always"),
+      tool("google-dataform", "write_file", "write file", "always"),
+      tool("google-dataform", "remove_file", "remove file", "always"),
+    ],
+  },
+
+  "google-developer-knowledge": {
+    id: "google-developer-knowledge", name: "Developer Knowledge (Official)", category: "documentation",
+    status: "available", hosting: "remote",
+    description: "Official Developer Knowledge MCP, vendor-hosted GA, read-only public Google developer docs. Own Google Cloud project + OAuth client (API key header also documented); answer_query is generative, check citations.",
+    endpoint: "https://developerknowledge.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/developerprofiles.readonly"],
+    oauthClient: "own",
+    defaultApproval: "never",
+    accountRequirements: [{
+      name: "google-developer-knowledge", provider: "google-developer-knowledge", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-developer-knowledge", url: "https://developerknowledge.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-developer-knowledge", "search_documents", "search documents", "never"),
+      tool("google-developer-knowledge", "get_documents", "get documents", "never"),
+      tool("google-developer-knowledge", "answer_query", "answer query", "never"),
+    ],
+  },
+
+  "google-security-operations": {
+    id: "google-security-operations", name: "Security Operations / Chronicle (Official)", category: "security",
+    status: "planned", hosting: "remote",
+    description: "Planned: official Google SecOps MCP is regional-only (chronicle.<region>.rep.googleapis.com) and needs a paid SecOps tenant; per-region endpoint substitution is not supported yet. SOAR actions execute real responses.",
+    endpoint: "https://chronicle.<region>.rep.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/chronicle"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-security-operations", provider: "google-security-operations", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-security-operations", url: "https://chronicle.<region>.rep.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-security-operations", "list_cases", "list cases", "risky"),
+      tool("google-security-operations", "get_case", "get case", "risky"),
+      tool("google-security-operations", "update_case", "update case", "always"),
+      tool("google-security-operations", "execute_manual_action", "execute manual action", "always"),
+      tool("google-security-operations", "execute_actions", "execute actions", "always"),
+    ],
+  },
+
+  "google-agent-registry": {
+    id: "google-agent-registry", name: "Agent Registry (Official)", category: "ai",
+    status: "available", hosting: "remote",
+    description: "Official Agent Registry MCP, vendor-hosted. Own Google Cloud governance project, OAuth + IAM; registering agents/endpoints and access bindings is a supply-chain surface.",
+    endpoint: "https://agentregistry.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/agentregistry.read-write"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-agent-registry", provider: "google-agent-registry", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-agent-registry", url: "https://agentregistry.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-agent-registry", "search_agents", "search agents", "risky"),
+      tool("google-agent-registry", "list_mcp_servers", "list mcp servers", "risky"),
+      tool("google-agent-registry", "create_service", "create service", "always"),
+      tool("google-agent-registry", "update_service", "update service", "always"),
+      tool("google-agent-registry", "delete_service", "delete service", "always"),
+      tool("google-agent-registry", "create_binding", "create binding", "always"),
+      tool("google-agent-registry", "delete_binding", "delete binding", "always"),
+    ],
+  },
+
+  "google-cloud-billing": {
+    id: "google-cloud-billing", name: "Cloud Billing (Official)", category: "finance",
+    status: "available", hosting: "remote",
+    description: "Official Cloud Billing MCP, vendor-hosted Preview: billing account structure, IAM policy and price list, no spend/budget tools. Own Google Cloud project, OAuth + IAM; set_iam_policy is economic escalation.",
+    endpoint: "https://cloudbilling.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-billing.readonly"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-cloud-billing", provider: "google-cloud-billing", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-cloud-billing", url: "https://cloudbilling.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-cloud-billing", "list_billing_accounts", "list billing accounts", "risky"),
+      tool("google-cloud-billing", "get_project_billing_info", "get project billing info", "risky"),
+      tool("google-cloud-billing", "list_skus", "list skus", "risky"),
+      tool("google-cloud-billing", "create_billing_account", "create billing account", "always"),
+      tool("google-cloud-billing", "move_billing_account", "move billing account", "always"),
+      tool("google-cloud-billing", "set_iam_policy", "set iam policy", "always"),
+    ],
+  },
+
+  "google-backup-dr": {
+    id: "google-backup-dr", name: "Backup and DR (Official)", category: "infrastructure",
+    status: "available", hosting: "remote",
+    description: "Official Backup and DR MCP, vendor-hosted. Own Google Cloud project, OAuth + IAM, no read-only scope; a restore can overwrite production data and vaults bill storage.",
+    endpoint: "https://backupdr.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-backupdr"],
+    oauthClient: "own",
+    defaultApproval: "always",
+    accountRequirements: [{
+      name: "google-backup-dr", provider: "google-backup-dr", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-backup-dr", url: "https://backupdr.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-backup-dr", "list_backup_vaults", "list backup vaults", "risky"),
+      tool("google-backup-dr", "list_backups", "list backups", "risky"),
+      tool("google-backup-dr", "create_backup_vault", "create backup vault", "always"),
+      tool("google-backup-dr", "create_backup_plan", "create backup plan", "always"),
+      tool("google-backup-dr", "restore_backup", "restore backup", "always"),
+    ],
+  },
+
+  "google-cloud-asset": {
+    id: "google-cloud-asset", name: "Cloud Asset Inventory (Official)", category: "infrastructure",
+    status: "available", hosting: "remote",
+    description: "Official Cloud Asset Inventory MCP, vendor-hosted Preview, mostly read-only. Own Google Cloud project, OAuth + IAM; IAM analysis export writes to BigQuery/GCS and can exfiltrate the inventory if the bucket is external.",
+    endpoint: "https://cloudasset.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-cloud-asset", provider: "google-cloud-asset", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-cloud-asset", url: "https://cloudasset.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-cloud-asset", "list_assets", "list assets", "risky"),
+      tool("google-cloud-asset", "analyze_iam_policy", "analyze iam policy", "risky"),
+      tool("google-cloud-asset", "get_iam_policy_analysis_status", "get iam policy analysis status", "risky"),
+      tool("google-cloud-asset", "export_iam_analysis_results", "export iam analysis results", "always"),
+    ],
+  },
+
+  "google-apigee": {
+    id: "google-apigee", name: "Apigee API Hub (Official)", category: "api",
+    status: "available", hosting: "remote",
+    description: "Official Apigee API Hub MCP, vendor-hosted GA (API catalog, not Apigee runtime proxy management). Own Google Cloud project, OAuth + IAM, read-only scope by default.",
+    endpoint: "https://apihub.googleapis.com/mcp",
+    oauthScopes: ["https://www.googleapis.com/auth/apihub.readonly"],
+    oauthClient: "own",
+    defaultApproval: "risky",
+    accountRequirements: [{
+      name: "google-apigee", provider: "google-apigee", authMethod: "oauth", envKeys: [],
+      description: "OAuth (own Google Cloud project; Google offers no dynamic client registration)",
+    }],
+    server: {
+      name: "google-apigee", url: "https://apihub.googleapis.com/mcp", transport: "http",
+    },
+    tools: [
+      tool("google-apigee", "search_apis", "search apis", "risky"),
+      tool("google-apigee", "get_api", "get api", "risky"),
+      tool("google-apigee", "create_api", "create api", "risky"),
+      tool("google-apigee", "update_api", "update api", "risky"),
+      tool("google-apigee", "delete_api", "delete api", "always"),
     ],
   },
 };

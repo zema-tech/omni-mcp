@@ -17,6 +17,8 @@ export interface MCPServerConfig {
   transport?: "stdio" | "sse" | "websocket" | "http";
   /** Optional headers for remote servers. Never log these. */
   headers?: Record<string, string>;
+  /** Explicitly public remote server (docs only): connect without auth. */
+  noAuth?: boolean;
   /** OAuth provider (discovery, DCR, PKCE, refresh) for remote servers. */
   authProvider?: OAuthClientProvider;
   /** Connect timeout in ms (default 15s). */
