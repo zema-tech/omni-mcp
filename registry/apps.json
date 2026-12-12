@@ -1,1 +1,49 @@
-PLACEHOLDER
+{
+  "$schema": "./schema.json",
+  "version": "0.7.0",
+  "description": "Catalog of apps available through OmniMCP \u2014 test restore",
+  "apps": [
+    {
+      "id": "e2b-sandbox",
+      "name": "E2B Sandbox",
+      "category": "system",
+      "status": "integrated",
+      "hosting": "local",
+      "hasOfficialMcp": false,
+      "description": "Secure cloud desktop + code interpreter sandboxes",
+      "priority": "high"
+    },
+    {
+      "id": "google-gmail",
+      "name": "Gmail (Official)",
+      "category": "email",
+      "status": "available",
+      "hosting": "remote",
+      "hasOfficialMcp": true,
+      "endpoint": "https://gmailmcp.googleapis.com/mcp/v1",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "high",
+      "description": "Official Google Gmail MCP"
+    },
+    {
+      "id": "google-bigquery",
+      "name": "BigQuery (Official)",
+      "category": "database",
+      "status": "available",
+      "hosting": "remote",
+      "hasOfficialMcp": true,
+      "endpoint": "https://bigquery.googleapis.com/mcp",
+      "auth": {
+        "provider": "google",
+        "method": "oauth",
+        "env": []
+      },
+      "priority": "high",
+      "description": "Official Google BigQuery MCP"
+    }
+  ]
+}
