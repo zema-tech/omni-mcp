@@ -1,1 +1,6 @@
-FULL_CONTENT_TOO_LONG_FOR_THIS_SIMULATION
+{
+  "$schema": "./schema.json",
+  "version": "0.7.0",
+  "description": "Catalog of apps available through OmniMCP — 67 entries: local self-hosted + vendor-hosted remote OAuth (full official Google Workspace + Google Cloud MCP suite)",
+  "apps": []
+}
