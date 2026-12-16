@@ -116,6 +116,9 @@ approval decision, and without an approval queue it fails closed. Host
 flags: `--port`, `--host`, `--apps a,b`, `--connect`, `--user`, `--no-auth`,
 `--no-ui` (environment equivalents: `OMNIMCP_PORT`, `OMNIMCP_HOST`,
 `OMNIMCP_APPS`, `OMNIMCP_CONNECT`, `OMNIMCP_USER`, `OMNIMCP_GATEWAY_KEY`).
+When hosted behind a public URL, set `OMNIMCP_PUBLIC_URL` to that origin so
+OAuth providers redirect back to `<public-url>/oauth/callback` instead of
+loopback (Render's `RENDER_EXTERNAL_URL` is picked up automatically).
 
 ### Credential storage
 

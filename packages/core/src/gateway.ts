@@ -228,7 +228,26 @@ export class McpGateway {
     return this.opts.connections;
   }
 
+  // Public base URL when hosted (Render sets RENDER_EXTERNAL_URL); the
+  // OAuth provider must redirect the browser back here, not to loopback.
+  private publicBaseUrl(): string | undefined {
+    const raw =
+      process.env.OMNIMCP_PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL;
+    if (!raw) return undefined;
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "https:" && url.protocol !== "http:") {
+        return undefined;
+      }
+      return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+    } catch {
+      return undefined;
+    }
+  }
+
   private oauthRedirectUri(): string {
+    const publicBase = this.publicBaseUrl();
+    if (publicBase) return `${publicBase}/oauth/callback`;
     const boundPort = this.http?.listening
       ? (this.http.address() as { port: number }).port
       : this.opts.port;
@@ -809,7 +828,8 @@ export class McpGateway {
     });
 
     const boundPort = (this.http.address() as { port: number }).port;
-    this.baseUrl = `http://${this.opts.host}:${boundPort}`;
+    this.baseUrl =
+      this.publicBaseUrl() ?? `http://${this.opts.host}:${boundPort}`;
     console.log(
       `[OmniMCP Gateway] ${this.baseUrl}  ui=${!!this.opts.staticDir} mcp=${this.opts.mcpPath} auth=${this.opts.requireAuth ? "required" : "OFF (explicit)"}`,
     );

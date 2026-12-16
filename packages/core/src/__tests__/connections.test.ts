@@ -459,8 +459,10 @@ process.stdin.on("data", (c) => {
       assert.equal(linkedBody.test.ok, true);
       assert.ok(!JSON.stringify(linkedBody).includes(API_SECRET));
 
-      // Fresh mock code for the gateway flow.
+      // Fresh mock code for the gateway flow. Hosted deploys must send the
+      // browser back to the public URL, not loopback.
       mock.usedCodes.delete("good-code");
+      process.env.OMNIMCP_PUBLIC_URL = "https://omni.example/";
       const started = await fetch(
         `${base}/connections/mock-remote/oauth/start`,
         {
@@ -471,9 +473,12 @@ process.stdin.on("data", (c) => {
       );
       const startedBody = await started.json();
       assert.equal(started.status, 200, JSON.stringify(startedBody));
-      const state = new URL(startedBody.authorizationUrl).searchParams.get(
-        "state",
+      const authorizationUrl = new URL(startedBody.authorizationUrl);
+      assert.equal(
+        authorizationUrl.searchParams.get("redirect_uri"),
+        "https://omni.example/oauth/callback",
       );
+      const state = authorizationUrl.searchParams.get("state");
 
       const wrong = await fetch(
         `${base}/oauth/callback?code=good-code&state=wrong`,
@@ -508,6 +513,7 @@ process.stdin.on("data", (c) => {
           ),
       );
     } finally {
+      delete process.env.OMNIMCP_PUBLIC_URL;
       await gw.stop();
     }
   });
