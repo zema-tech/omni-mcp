@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniMCP — One gateway. Every tool. On your machine.</title>
+  <meta name="description" content="Self-hosted, MCP-native integration hub. Connect MCP servers once, discover tools progressively, and let your agents call them through one session, one gateway, one control center." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+
+  <nav class="nav" id="nav">
+    <div class="nav-inner">
+      <a href="#" class="logo">
+        <span class="logo-mark">◈</span>
+        <span class="logo-text">OmniMCP</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#control-center">Control Center</a>
+        <a href="#catalog">Catalog</a>
+        <a href="#security">Security</a>
+        <a href="https://github.com/zema-tech/omni-mcp" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <a href="https://github.com/zema-tech/omni-mcp" class="btn btn-sm" target="_blank" rel="noopener">
+        <span>Star on GitHub</span>
+      </a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-bg">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="grid-lines"></div>
+    </div>
+    <div class="hero-content">
+      <div class="badge fade-up">
+        <span class="badge-dot"></span>
+        Self-hosted · MCP-native · Open source
+      </div>
+      <h1 class="fade-up delay-1">
+        One gateway.<br />
+        <span class="gradient-text">Every tool.</span><br />
+        On your machine.
+      </h1>
+      <p class="hero-sub fade-up delay-2">
+        Connect MCP servers once. Discover tools progressively.<br />
+        Let your agents call them through one session, one gateway, one control center.
+      </p>
+      <div class="hero-cta fade-up delay-3">
+        <a href="https://github.com/zema-tech/omni-mcp" class="btn btn-primary" target="_blank" rel="noopener">
+          <span>Get started</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <a href="#control-center" class="btn btn-ghost">
+          <span>See Control Center</span>
+        </a>
+      </div>
+      <div class="hero-stats fade-up delay-4">
+        <div class="stat">
+          <span class="stat-value">70+</span>
+          <span class="stat-label">Catalog apps</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value">1</span>
+          <span class="stat-label">Gateway</span>
+        </div>
+        <div class="stat">
+          <span class="stat-value">0</span>
+          <span class="stat-label">Hosted control plane</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="section features" id="features">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Why OmniMCP</span>
+        <h2>Built for ownership,<br />not dependence</h2>
+        <p>Everything runs on your machine or VPS. Your credentials never leave your runtime.</p>
+      </div>
+
+      <div class="features-grid">
+        <article class="feature-card" data-reveal>
+          <div class="feature-icon">◈</div>
+          <h3>Progressive discovery</h3>
+          <p>Tool descriptors from the catalog, live tools from connected servers. Search before loading everything into context.</p>
+        </article>
+        <article class="feature-card" data-reveal>
+          <div class="feature-icon">◇</div>
+          <h3>Isolated sessions</h3>
+          <p>Per-user app selection, accounts and approvals. Each session stays scoped and clean.</p>
+        </article>
+        <article class="feature-card" data-reveal>
+          <div class="feature-icon">◎</div>
+          <h3>One execution path</h3>
+          <p>stdio for local servers, SSE for remote ones — routed through a consistent session API or the HTTP gateway.</p>
+        </article>
+        <article class="feature-card" data-reveal>
+          <div class="feature-icon">▣</div>
+          <h3>Credential boundaries</h3>
+          <p>Secrets are injected per server through the environment. Never written into tool descriptions or the browser UI.</p>
+        </article>
+        <article class="feature-card" data-reveal>
+          <div class="feature-icon">⬡</div>
+          <h3>Universal Connector</h3>
+          <p>Register any compatible MCP server — local command or remote SSE URL — even if it is not in the catalog.</p>
+        </article>
+        <article class="feature-card" data-reveal>
+          <div class="feature-icon">◉</div>
+          <h3>Control Center</h3>
+          <p>Dashboard served by the same process as the gateway. No separate frontend to deploy.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section control-center" id="control-center">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Control Center</span>
+        <h2>Your MCP control plane</h2>
+        <p>Overview, Integration Hub, live tools, gateway status and security policies — all in one place.</p>
+      </div>
+
+      <div class="cc-window" data-reveal>
+        <div class="cc-titlebar">
+          <div class="cc-dots">
+            <span></span><span></span><span></span>
+          </div>
+          <span class="cc-url">127.0.0.1:3920</span>
+        </div>
+        <div class="cc-body">
+          <aside class="cc-sidebar">
+            <div class="cc-nav-item active">Overview</div>
+            <div class="cc-nav-item">Integration Hub</div>
+            <div class="cc-nav-item">MCP Servers</div>
+            <div class="cc-nav-item">Tool Explorer</div>
+            <div class="cc-nav-item">Gateway</div>
+            <div class="cc-nav-item">Credentials</div>
+            <div class="cc-nav-item">Security</div>
+          </aside>
+          <main class="cc-main">
+            <div class="cc-stats-row">
+              <div class="cc-stat">
+                <span class="cc-stat-label">Gateway</span>
+                <span class="cc-stat-value online">Online</span>
+              </div>
+              <div class="cc-stat">
+                <span class="cc-stat-label">Servers</span>
+                <span class="cc-stat-value">3 connected</span>
+              </div>
+              <div class="cc-stat">
+                <span class="cc-stat-label">Tools</span>
+                <span class="cc-stat-value">47 live</span>
+              </div>
+              <div class="cc-stat">
+                <span class="cc-stat-label">Auth</span>
+                <span class="cc-stat-value">Key active</span>
+              </div>
+            </div>
+            <div class="cc-activity">
+              <div class="cc-activity-title">Recent activity</div>
+              <div class="cc-log">
+                <div class="log-line"><span class="time">14:02:11</span> <span class="ok">connected</span> e2b-sandbox</div>
+                <div class="log-line"><span class="time">14:02:14</span> <span class="ok">tools/list</span> 12 tools discovered</div>
+                <div class="log-line"><span class="time">14:03:01</span> <span class="ok">execute</span> e2b.create_sandbox</div>
+                <div class="log-line"><span class="time">14:03:22</span> <span class="muted">approval</span> waiting · stripe.create_payment</div>
+              </div>
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section catalog" id="catalog">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Catalog</span>
+        <h2>Connect what you need</h2>
+        <p>Integrated servers live in the monorepo. Available entries connect from the Control Center. Planned means coming soon.</p>
+      </div>
+
+      <div class="catalog-filters" data-reveal>
+        <button class="filter active" data-filter="all">All</button>
+        <button class="filter" data-filter="integrated">Integrated</button>
+        <button class="filter" data-filter="available">Available</button>
+        <button class="filter" data-filter="planned">Planned</button>
+      </div>
+
+      <div class="catalog-grid" id="catalog-grid"></div>
+    </div>
+  </section>
+
+  <section class="section security" id="security">
+    <div class="container">
+      <div class="security-layout">
+        <div class="security-copy">
+          <span class="section-tag">Security model</span>
+          <h2>Your secrets stay yours</h2>
+          <p>Account secrets live only in <code>~/.omnimcp/accounts.json</code>, encrypted with AES-256-GCM. The Control Center never receives them.</p>
+          <ul class="security-list">
+            <li>
+              <strong>Per-server isolation</strong>
+              <span>Each MCP process receives only the env declared for that server.</span>
+            </li>
+            <li>
+              <strong>Approval policies</strong>
+              <span>Tools marked <code>always</code> never execute without an explicit decision.</span>
+            </li>
+            <li>
+              <strong>No hosted control plane</strong>
+              <span>Nothing leaves your machine unless you choose a remote MCP endpoint.</span>
+            </li>
+          </ul>
+        </div>
+        <div class="security-visual" data-reveal>
+          <div class="vault">
+            <div class="vault-header">Secret Vault</div>
+            <div class="vault-line"><span class="key">OMNIMCP_VAULT_KEY</span><span class="val">••••••••••••</span></div>
+            <div class="vault-line"><span class="key">E2B_API_KEY</span><span class="val">••••••••••••</span></div>
+            <div class="vault-line"><span class="key">GITHUB_TOKEN</span><span class="val">••••••••••••</span></div>
+            <div class="vault-status">AES-256-GCM · local only</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section cta">
+    <div class="container">
+      <div class="cta-box" data-reveal>
+        <h2>Run it on your terms</h2>
+        <p>Clone the repo, install, and start the host. The Control Center is already included.</p>
+        <pre class="code-block"><code>pnpm install
+pnpm host
+# → http://127.0.0.1:3920</code></pre>
+        <a href="https://github.com/zema-tech/omni-mcp" class="btn btn-primary" target="_blank" rel="noopener">
+          <span>Open repository</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="logo-mark">◈</span>
+        <span>OmniMCP</span>
+      </div>
+      <p>One gateway. Every tool. On your machine.</p>
+      <div class="footer-links">
+        <a href="https://github.com/zema-tech/omni-mcp" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/zema-tech/omni-mcp/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a>
+        <a href="https://github.com/zema-tech/omni-mcp/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
